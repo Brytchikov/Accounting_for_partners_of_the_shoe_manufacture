@@ -19,6 +19,7 @@ class Role(models.Model):
 class User(AbstractUser):
     # логин = username, пароль_хэш = password (оба уже есть в AbstractUser)
     full_name = models.CharField("ФИО", max_length=200, blank=True)
+    birth_date = models.DateField("дата рождения", null=True, blank=True)
     role = models.ForeignKey(
         Role, verbose_name="роль", on_delete=models.PROTECT,
         related_name="users", null=True, blank=True,

@@ -1,0 +1,206 @@
+/* ===== Переменные ===== */
+:root {
+    --bg: #E9FBEF;
+    --ink: #000;
+    --err: #C62828;
+    --ok: #1B7F3B;
+    --font: "Segoe UI", "Segoe UI Variable Text", "PT Sans", Tahoma, Arial, sans-serif;
+}
+
+/* ===== База ===== */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    font-family: var(--font);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+}
+
+/* ===== Обёртка: высоту задаёт скрипт ===== */
+.stage {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+}
+
+/* Холст 1920x1080, масштаб --s и сдвиг left задаёт скрипт */
+.page {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: top left;
+    transform: scale(var(--s, 1));
+    background: var(--bg);
+}
+
+.title {
+    position: absolute;
+    left: 959px;
+    top: 44px;
+    margin: 0;
+    font-size: 44px;
+    line-height: 60px;
+    font-weight: 300;
+}
+
+/* ===== Сетка ===== */
+.col1 { left: 89px; }
+.col2 { left: 794px; }
+.row1 { top: 170px; }
+.row2 { top: 337px; }
+.row3 { top: 503px; }
+.row4 { top: 670px; }
+.row5 { top: 837px; }
+
+.box {
+    position: absolute;
+    width: 606px;
+    height: 59px;
+}
+
+/* ===== Поля ===== */
+.control {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 18px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background-color: var(--bg);
+    color: var(--ink);
+    font: 700 40px/55px var(--font);
+    outline: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+.control::placeholder {
+    color: var(--ink);
+    opacity: 1;
+    font-weight: 700;
+}
+
+.control:focus {
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.18);
+}
+
+.control.is-invalid {
+    border-color: var(--err);
+}
+
+.control.is-invalid:focus {
+    box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.25);
+}
+
+/* Автозаполнение Chrome не должно менять фон */
+.control:-webkit-autofill,
+.control:-webkit-autofill:hover,
+.control:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 100px var(--bg) inset;
+    caret-color: var(--ink);
+}
+
+/* ===== Список ролей ===== */
+select.control {
+    padding-right: 60px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16' viewBox='0 0 28 16'%3E%3Cpath d='M2 2l12 12L26 2' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 20px center;
+}
+
+select.control option {
+    font-size: 28px;
+    font-weight: 400;
+}
+
+/* ===== Дата рождения: подпись, пока поле пустое ===== */
+.date .control {
+    padding-right: 56px;
+}
+
+.date .ph {
+    display: none;
+    position: absolute;
+    left: 20px;
+    top: 2px;
+    font: 700 40px/55px var(--font);
+    pointer-events: none;
+}
+
+.date.is-empty .control:not(:focus),
+.date.is-empty .control:not(:focus)::-webkit-datetime-edit {
+    color: transparent;
+}
+
+.date.is-empty .control:not(:focus) + .ph {
+    display: block;
+}
+
+.date .control::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 1;
+}
+
+/* ===== Сообщения ===== */
+.messages {
+    position: absolute;
+    width: 606px;
+    max-height: 130px;
+    overflow: auto;
+}
+
+.msg {
+    margin: 0 0 4px;
+    font-size: 20px;
+    line-height: 26px;
+}
+
+.msg.err { color: var(--err); }
+.msg.ok  { color: var(--ok); }
+
+
+.btn {
+    position: absolute;
+    top: 976px;
+    width: 204px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: #fff;
+    font: 400 36px/1 var(--font);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.btn-cancel { left: 590px;  background: #E53935; }
+.btn-next   { left: 1029px; background: #1E73E8; }
+
+.btn-cancel:hover  { background: #C62828; }
+.btn-cancel:active { background: #A81F1F; }
+
+.btn-next:hover  { background: #1558B8; }
+.btn-next:active { background: #104692; }
+
+.btn:focus-visible {
+    outline: 3px solid rgba(0, 0, 0, 0.45);
+    outline-offset: 2px;
+}

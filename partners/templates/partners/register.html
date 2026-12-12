@@ -1,0 +1,138 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Регистрация</title>
+    <link rel="stylesheet" href="{% static 'styles1.css' %}">
+</head>
+<body>
+<div class="stage" id="stage">
+    <form class="page" method="post" action="{% url 'register' %}" autocomplete="on">
+        {% csrf_token %}
+
+        <h1 class="title">Регистрация</h1>
+
+        <!-- Левая колонка: ФИО, дата, роль -->
+        <div class="box col1 row1">
+            <input class="control" type="text" name="last_name" placeholder="Фамилия"
+                   value="{{ data.last_name }}" maxlength="150"
+                   autocomplete="family-name" spellcheck="false" aria-label="Фамилия" required>
+        </div>
+        <div class="box col1 row2">
+            <input class="control" type="text" name="first_name" placeholder="Имя"
+                   value="{{ data.first_name }}" maxlength="150"
+                   autocomplete="given-name" spellcheck="false" aria-label="Имя" required>
+        </div>
+        <div class="box col1 row3">
+            <input class="control" type="text" name="patronymic" placeholder="Отчество"
+                   value="{{ data.patronymic }}" maxlength="100"
+                   autocomplete="additional-name" spellcheck="false" aria-label="Отчество">
+        </div>
+        <div class="box col1 row4 date{% if not data.birth_date %} is-empty{% endif %}">
+            <input class="control" type="date" name="birth_date" value="{{ data.birth_date }}"
+                   min="1900-01-01" {% if today %}max="{{ today|date:'Y-m-d' }}"{% endif %}
+                   aria-label="Дата рождения" required>
+            <span class="ph" aria-hidden="true">Дата рождения</span>
+        </div>
+        <div class="box col1 row5">
+            <select class="control" name="role" aria-label="Роль пользователя" required>
+                <option value="" disabled hidden {% if not data.role %}selected{% endif %}>Роль пользователя</option>
+                {% for r in roles %}
+                <option value="{{ r.pk }}" {% if data.role == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Правая колонка: логин и пароли -->
+        <div class="box col2 row1">
+            <input class="control" type="text" name="username" id="username" placeholder="Введите логин"
+                   value="{{ data.username }}" maxlength="150"
+                   autocomplete="username" spellcheck="false" autocapitalize="off"
+                   aria-label="Логин" required>
+        </div>
+        <div class="box col2 row2">
+            <input class="control" type="text" name="username2" id="username2" placeholder="Повторите логин"
+                   value="{{ data.username2 }}" maxlength="150"
+                   autocomplete="off" spellcheck="false" autocapitalize="off"
+                   aria-label="Повторите логин" required>
+        </div>
+        <div class="box col2 row3">
+            <input class="control" type="password" name="password" id="password" placeholder="Введите пароль"
+                   autocomplete="new-password" aria-label="Пароль" required>
+        </div>
+        <div class="box col2 row4">
+            <input class="control" type="password" name="password2" id="password2" placeholder="Повторите пароль"
+                   autocomplete="new-password" aria-label="Повторите пароль" required>
+        </div>
+
+        <!-- Сообщения -->
+        <div class="messages col2 row5" role="status" aria-live="polite">
+            {% for message in messages %}
+                <p class="msg ok">{{ message }}</p>
+            {% endfor %}
+            {% for error in errors %}
+                <p class="msg err">{{ error }}</p>
+            {% endfor %}
+        </div>
+
+        <a class="btn btn-cancel" href="{% url 'register' %}">Отмена</a>
+        <button class="btn btn-next" type="submit">Далее</button>
+    </form>
+</div>
+
+<script>
+(function () {
+    var W = 1920, H = 1080;
+    var stage = document.getElementById('stage');
+    var page = stage.querySelector('.page');
+
+    /* Масштаб макета: вписываем в окно по ширине и высоте, центрируем по горизонтали */
+    function fit() {
+        var vw = document.documentElement.clientWidth;
+        var vh = document.documentElement.clientHeight;
+        var s = Math.min(vw / W, vh / H);
+        page.style.setProperty('--s', s);
+        page.style.left = Math.max(0, (vw - W * s) / 2) + 'px';
+        stage.style.height = (H * s) + 'px';
+    }
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', fit);
+    fit();
+
+    /* Совпадение пар полей: логин/повтор логина, пароль/повтор пароля */
+    function pair(idA, idB, message) {
+        var a = document.getElementById(idA);
+        var b = document.getElementById(idB);
+        function check() {
+            b.setCustomValidity(b.value && a.value !== b.value ? message : '');
+        }
+        a.addEventListener('input', check);
+        b.addEventListener('input', check);
+        check();
+    }
+    pair('username', 'username2', 'Логины не совпадают');
+    pair('password', 'password2', 'Пароли не совпадают');
+
+    /* Подпись «Дата рождения» показывается, пока поле пустое */
+    var dateBox = page.querySelector('.date');
+    var dateInput = dateBox.querySelector('input');
+    function syncDate() {
+        dateBox.classList.toggle('is-empty', !dateInput.value);
+    }
+    dateInput.addEventListener('input', syncDate);
+    dateInput.addEventListener('change', syncDate);
+    syncDate();
+
+    /* Подсветка неверных полей после попытки отправки, снимается при правке */
+    page.addEventListener('invalid', function (e) {
+        e.target.classList.add('is-invalid');
+    }, true);
+    page.addEventListener('input', function (e) {
+        e.target.classList.remove('is-invalid');
+    });
+})();
+</script>
+</body>
+</html>

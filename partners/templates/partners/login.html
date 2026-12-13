@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход</title>
+    <link rel="stylesheet" href="{% static 'styles2.css' %}">
+</head>
+<body>
+    <form class="login-page" method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <h1 class="login-title">Вход</h1>
+
+        <div class="login-fields">
+            <input type="text" name="username" placeholder="Введите логин"
+                   autocomplete="username" required autofocus>
+            <input type="password" name="password" placeholder="Введите пароль"
+                   autocomplete="current-password" required>
+
+            {% for message in messages %}
+                <p class="login-message">{{ message }}</p>
+            {% endfor %}
+            {% for error in errors %}
+                <p class="login-error">{{ error }}</p>
+            {% endfor %}
+        </div>
+
+        <div class="login-buttons">
+            <button type="button" class="btn btn-cancel">Отмена</button>
+            <button type="submit" class="btn btn-next">Далее</button>
+        </div>
+    </form>
+</body>
+</html>

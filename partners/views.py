@@ -1,5 +1,4 @@
 from datetime import date
-
 from django.contrib import messages
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -48,7 +47,6 @@ def register(request):
         else:
             if User.objects.filter(username__iexact=data["username"]).exists():
                 errors.append("Пользователь с таким логином уже существует.")
-
     # ФИО
     full_name = " ".join(
         part for part in (data["last_name"], data["first_name"], data["patronymic"]) if part

@@ -1,9 +1,13 @@
 from datetime import date
+
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import authenticate, login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, resolve_url
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from .models import Role, User
@@ -47,6 +51,7 @@ def register(request):
         else:
             if User.objects.filter(username__iexact=data["username"]).exists():
                 errors.append("Пользователь с таким логином уже существует.")
+
     # ФИО
     full_name = " ".join(
         part for part in (data["last_name"], data["first_name"], data["patronymic"]) if part
@@ -98,8 +103,42 @@ def register(request):
         except IntegrityError:
             errors.append("Пользователь с таким логином уже существует.")
         else:
-            messages.success(request, "Аккаунт создан.")
-            return redirect("register")
+            messages.success(request, "Аккаунт создан. Теперь войдите.")
+            return redirect("login")
 
     # Пароли в форму не возвращаем
     return render(request, "partners/register.html", {"roles": roles, "data": data, "errors": errors})
+
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect(resolve_url(settings.LOGIN_REDIRECT_URL))
+
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+
+    if request.method == "GET":
+        return render(request, "partners/login.html", {"errors": [], "next": next_url})
+
+    username = request.POST.get("username", "").strip()
+    password = request.POST.get("password", "")
+    errors = []
+
+    if not username or not password:
+        errors.append("Введите логин и пароль.")
+    else:
+        # Неактивных пользователей authenticate() не пропускает
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            errors.append("Неверный логин или пароль.")  # без уточнения, что именно не так
+        else:
+            login(request, user)
+            # Переходим на next только если он ведет на этот же сайт
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+            ):
+                return redirect(next_url)
+            return redirect(resolve_url(settings.LOGIN_REDIRECT_URL))
+
+    # Пароль в форму не возвращаем
+    return render(request, "partners/login.html", {"errors": errors, "next": next_url})

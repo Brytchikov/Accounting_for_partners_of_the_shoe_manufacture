@@ -7,11 +7,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import redirect, render, resolve_url
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from .models import Role, User, Partner, PartnerType
+from .permissions import ADMIN, MANAGER, admin_only, admin_or_manager, role_required
 
 FIELDS = (
     "last_name", "first_name", "patronymic", "birth_date",
@@ -21,7 +23,9 @@ FIELDS = (
 
 @require_http_methods(["GET", "POST"])
 def register(request):
-    roles = Role.objects.order_by("name")
+    # Публичная регистрация выдаёт только роль менеджера.
+    # Остальные роли назначает администратор.
+    roles = Role.objects.filter(name=MANAGER).order_by("name")
 
     if request.method == "GET":
         return render(request, "partners/register.html", {"roles": roles, "data": {}, "errors": []})
@@ -71,7 +75,7 @@ def register(request):
             if not date(1900, 1, 1) <= birth_date <= date.today():
                 errors.append("Дата рождения вне допустимого диапазона.")
 
-    # Роль
+    # Роль (ищется только среди разрешённых для регистрации)
     role = None
     if data["role"]:
         role = roles.filter(pk=data["role"]).first() if data["role"].isdigit() else None
@@ -144,6 +148,9 @@ def login_view(request):
     # Пароль в форму не возвращаем
     return render(request, "partners/login.html", {"errors": errors, "next": next_url})
 
+
+# Главная: администратор и менеджер. Без роли или с другой ролью: 403.
+@role_required(ADMIN, MANAGER, back=False)
 def home(request):
     query = (request.GET.get("q") or "").strip()
     ptype = (request.GET.get("type") or "").strip()
@@ -172,3 +179,37 @@ def home(request):
         "selected_type": selected_type,
         "types": PartnerType.objects.order_by("name"),
     })
+
+
+# ---- Менеджер и администратор ----
+# Заглушки HttpResponse, скоро будут реализованы формы и страницы
+@admin_or_manager
+def realization(request):
+    return HttpResponse("Реализация продукции партнёром")
+
+
+@admin_or_manager
+def material_calc(request):
+    return HttpResponse("Расчёт потребности в материале")
+
+
+# ---- Только администратор ----
+
+@admin_only
+def partner_add(request):
+    return HttpResponse("Добавить партнёра")
+
+
+@admin_only
+def discounts(request):
+    return HttpResponse("Скидки партнёрам")
+
+
+@admin_only
+def user_create(request):
+    return HttpResponse("Создать пользователя с ролью")
+
+
+@admin_only
+def user_edit(request):
+    return HttpResponse("Изменить пользователя или роль")

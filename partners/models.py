@@ -1,5 +1,11 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+
+def percent_validators():
+    """0–100 для полей, хранящих проценты."""
+    return [MinValueValidator(0), MaxValueValidator(100)]
 
 
 # ---------- Пользователи и роли ----------
@@ -11,6 +17,7 @@ class Role(models.Model):
         db_table = "role"
         verbose_name = "роль"
         verbose_name_plural = "справочник ролей"
+        ordering = ["name"]
 
     def __str__(self):
         return self.name
@@ -33,6 +40,14 @@ class User(AbstractUser):
     def __str__(self):
         return self.full_name or self.username
 
+    def save(self, *args, **kwargs):
+        # full_name заполняется из частей ФИО, если его не задали явно —
+        # иначе при создании через админку/скрипт он останется пустым
+        if not self.full_name:
+            parts = (self.last_name, self.first_name, self.patronymic) if hasattr(self, "patronymic") else (self.last_name, self.first_name)
+            self.full_name = " ".join(p for p in parts if p)[:200]
+        super().save(*args, **kwargs)
+
 
 # ---------- Партнёры ----------
 
@@ -43,6 +58,7 @@ class PartnerType(models.Model):
         db_table = "partner_type"
         verbose_name = "тип партнёра"
         verbose_name_plural = "типы партнёров"
+        ordering = ["name"]
 
     def __str__(self):
         return self.name
@@ -58,29 +74,67 @@ class Partner(models.Model):
     email = models.EmailField("email", blank=True)
     phone = models.CharField("телефон", max_length=30, blank=True)
     legal_address = models.CharField("юридический адрес", max_length=300, blank=True)
-    inn = models.CharField("ИНН", max_length=12, blank=True)
-    rating = models.PositiveSmallIntegerField("рейтинг", default=0)
+    inn = models.CharField(
+        "ИНН", max_length=12, blank=True,
+        validators=[
+            # ИНН юрлица — 10 цифр, ИП/физлица — 12
+            __import__("django.core.validators", fromlist=["RegexValidator"]).RegexValidator(
+                regex=r"^\d{10}(\d{2})?$",
+                message="ИНН должен состоять из 10 или 12 цифр.",
+            )
+        ],
+    )
+    rating = models.PositiveSmallIntegerField(
+        "рейтинг", default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
 
     class Meta:
         db_table = "partner"
         verbose_name = "партнёр"
         verbose_name_plural = "партнёры"
-        ordering = ["-rating"]
+        ordering = ["-rating", "name"]
 
     def __str__(self):
         return self.name
 
+    @property
+    def current_discount(self):
+        """Самая свежая скидка партнёра (PartnerDiscount) или None."""
+        # именно .all(), а не .filter() — так результат берётся из prefetch_related
+        return self.discounts.all().first()
+
+    @property
+    def current_discount_percent(self):
+        discount = self.current_discount
+        return discount.discount_level.percent if discount else None
+
 
 class DiscountLevel(models.Model):
-    min_volume = models.DecimalField("минимальный объём", max_digits=14, decimal_places=2)
-    max_volume = models.DecimalField("максимальный объём", max_digits=14, decimal_places=2)
-    percent = models.DecimalField("процент скидки", max_digits=5, decimal_places=2)
+    min_volume = models.DecimalField(
+        "минимальный объём", max_digits=14, decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    max_volume = models.DecimalField(
+        "максимальный объём", max_digits=14, decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    percent = models.DecimalField(
+        "процент скидки", max_digits=5, decimal_places=2,
+        validators=percent_validators(),
+    )
 
     class Meta:
         db_table = "discount_level"
         verbose_name = "уровень скидки"
         verbose_name_plural = "уровни скидки"
         ordering = ["min_volume"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_volume__gte=models.F("min_volume")),
+                name="discount_level_max_gte_min",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.percent}% ({self.min_volume}–{self.max_volume})"
@@ -95,7 +149,10 @@ class PartnerDiscount(models.Model):
         DiscountLevel, verbose_name="уровень скидки", on_delete=models.PROTECT,
         related_name="partner_discounts",
     )
-    sales_volume = models.DecimalField("объём продаж", max_digits=14, decimal_places=2)
+    sales_volume = models.DecimalField(
+        "объём продаж", max_digits=14, decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
     calc_date = models.DateField("дата расчёта")
 
     class Meta:
@@ -103,6 +160,11 @@ class PartnerDiscount(models.Model):
         verbose_name = "скидка партнёра"
         verbose_name_plural = "скидки партнёров"
         ordering = ["-calc_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["partner", "calc_date"], name="uniq_discount_partner_date"
+            )
+        ]
 
     def __str__(self):
         return f"{self.partner} — {self.discount_level.percent}%"
@@ -112,12 +174,16 @@ class PartnerDiscount(models.Model):
 
 class ProductType(models.Model):
     name = models.CharField("наименование типа", max_length=100, unique=True)
-    coefficient = models.DecimalField("коэффициент типа", max_digits=6, decimal_places=3, default=1)
+    coefficient = models.DecimalField(
+        "коэффициент типа", max_digits=6, decimal_places=3, default=1,
+        validators=[MinValueValidator(0)],
+    )
 
     class Meta:
         db_table = "product_type"
         verbose_name = "тип продукции"
         verbose_name_plural = "типы продукции"
+        ordering = ["name"]
 
     def __str__(self):
         return self.name
@@ -131,13 +197,15 @@ class Product(models.Model):
     name = models.CharField("наименование", max_length=200)
     article = models.CharField("артикул", max_length=50, unique=True)
     min_price_for_partner = models.DecimalField(
-        "минимальная стоимость для партнёра", max_digits=12, decimal_places=2
+        "минимальная стоимость для партнёра", max_digits=12, decimal_places=2,
+        validators=[MinValueValidator(0)],
     )
 
     class Meta:
         db_table = "product"
         verbose_name = "продукция"
         verbose_name_plural = "продукция"
+        ordering = ["article"]
 
     def __str__(self):
         return f"{self.article} — {self.name}"
@@ -152,7 +220,9 @@ class Sale(models.Model):  # Реализация_продукции
         Product, verbose_name="продукция", on_delete=models.PROTECT,
         related_name="sales",
     )
-    quantity = models.PositiveIntegerField("количество")
+    quantity = models.PositiveIntegerField(
+        "количество", validators=[MinValueValidator(1)]
+    )
     sale_date = models.DateField("дата продажи")
 
     class Meta:
@@ -160,6 +230,9 @@ class Sale(models.Model):  # Реализация_продукции
         verbose_name = "реализация продукции"
         verbose_name_plural = "реализация продукции"
         ordering = ["-sale_date"]
+        indexes = [
+            models.Index(fields=["partner", "-sale_date"], name="sale_partner_date_idx"),
+        ]
 
     def __str__(self):
         return f"{self.sale_date}: {self.product} × {self.quantity}"
@@ -169,12 +242,16 @@ class Sale(models.Model):  # Реализация_продукции
 
 class MaterialType(models.Model):
     name = models.CharField("наименование типа", max_length=100, unique=True)
-    defect_percent = models.DecimalField("процент брака", max_digits=5, decimal_places=2, default=0)
+    defect_percent = models.DecimalField(
+        "процент брака", max_digits=5, decimal_places=2, default=0,
+        validators=percent_validators(),
+    )
 
     class Meta:
         db_table = "material_type"
         verbose_name = "тип материала"
         verbose_name_plural = "типы материалов"
+        ordering = ["name"]
 
     def __str__(self):
         return self.name
@@ -192,6 +269,7 @@ class Material(models.Model):
         db_table = "material"
         verbose_name = "материал"
         verbose_name_plural = "материалы"
+        ordering = ["name"]
 
     def __str__(self):
         return f"{self.name}, {self.unit}"
@@ -207,7 +285,8 @@ class ConsumptionRate(models.Model):  # Норма_расхода
         related_name="consumption_rates",
     )
     quantity_per_unit = models.DecimalField(
-        "количество на единицу", max_digits=10, decimal_places=3
+        "количество на единицу", max_digits=10, decimal_places=3,
+        validators=[MinValueValidator(0)],
     )
 
     class Meta:

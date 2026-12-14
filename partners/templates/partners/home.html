@@ -1,0 +1,96 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Главная страница</title>
+  <link rel="stylesheet" href="{% static 'styles3.css' %}">
+</head>
+<body>
+<main class="page">
+  <h1 class="page-title">Главная страница</h1>
+
+  <form class="search-form" method="get">
+    <div class="search-row">
+      <input class="search-input" type="text" name="q" value="{{ query }}"
+             placeholder="Введите ФИО директора или наименование партнёра" aria-label="Поиск партнёра">
+      <button class="btn btn--search" type="submit">Найти</button>
+    </div>
+
+    <div class="filter">
+      <label class="filter__label" for="partner-type">Тип партнёра</label>
+      <select class="filter__select" id="partner-type" name="type"
+              onchange="this.form.submit()">
+        <option value="">Все типы</option>
+        {% for t in types %}
+          <option value="{{ t.pk }}"
+                  {% if selected_type and selected_type.pk == t.pk %}selected{% endif %}>
+            {{ t.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if query or selected_type %}
+      <p class="filter__reset">
+        <a href="./">Сбросить фильтры</a>
+      </p>
+    {% endif %}
+  </form>
+
+  <div class="layout">
+    <div class="results">
+      <section class="table-card">
+        <div class="table-card__top">
+          <button class="btn btn--export" type="button" disabled
+                  title="Экспорт пока не реализован">Экспорт в Excel</button>
+        </div>
+
+        <ul class="rows">
+          {% for partner in partners %}
+            <li class="row">
+              <div class="row__head">
+                <span class="row__title">{{ partner.partner_type.name }} | {{ partner.name }}</span>
+                <span class="row__percent">
+                  {% if partner.current_discount_percent is not None %}
+                    {{ partner.current_discount_percent }}%
+                  {% else %}
+                    —
+                  {% endif %}
+                </span>
+              </div>
+              <div class="row__meta">
+                <div>{{ partner.director_name }}</div>
+                {% if partner.phone %}<div>{{ partner.phone }}</div>{% endif %}
+                <div>Рейтинг: {{ partner.rating }}</div>
+              </div>
+            </li>
+          {% empty %}
+            <li class="row row--empty">
+              {% if query or selected_type %}
+                По заданным условиям партнёры не найдены
+              {% else %}
+                Партнёры не найдены
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <p class="table-foot">Найдено: {{ partners|length }}</p>
+
+      <button class="btn btn--big btn--realization" type="button" disabled>Реализация продукции партнером</button>
+    </div>
+
+    <nav class="actions">
+      <button class="btn btn--big" type="button" disabled>Добавить партнёра</button>
+      <button class="btn btn--big" type="button" disabled>Рассчитать потребность в материале</button>
+      <button class="btn btn--big" type="button" disabled>Скидки партнёрам</button>
+      <button class="btn btn--big" type="button" disabled>Создать пользователя с ролью</button>
+      <button class="btn btn--big" type="button" disabled>Изменить пользователя или роль</button>
+    </nav>
+  </div>
+</main>
+</body>
+</html>

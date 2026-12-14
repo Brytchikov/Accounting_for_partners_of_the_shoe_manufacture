@@ -6,11 +6,12 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import redirect, render, resolve_url
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from .models import Role, User
+from .models import Role, User, Partner, PartnerType
 
 FIELDS = (
     "last_name", "first_name", "patronymic", "birth_date",
@@ -142,3 +143,32 @@ def login_view(request):
 
     # Пароль в форму не возвращаем
     return render(request, "partners/login.html", {"errors": errors, "next": next_url})
+
+def home(request):
+    query = (request.GET.get("q") or "").strip()
+    ptype = (request.GET.get("type") or "").strip()
+
+    partners = (
+        Partner.objects
+        .select_related("partner_type")
+        .prefetch_related("discounts__discount_level")
+    )
+    if query:
+        partners = partners.filter(
+            Q(name__icontains=query)
+            | Q(director_name__icontains=query)
+            | Q(phone__icontains=query)
+        )
+
+    selected_type = None
+    if ptype.isdigit():
+        selected_type = PartnerType.objects.filter(pk=ptype).first()
+        if selected_type is not None:
+            partners = partners.filter(partner_type=selected_type)
+
+    return render(request, "partners/home.html", {
+        "partners": partners,
+        "query": query,
+        "selected_type": selected_type,
+        "types": PartnerType.objects.order_by("name"),
+    })

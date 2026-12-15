@@ -12,10 +12,20 @@
   <div class="page-head">
     <h1 class="page-title">Главная страница</h1>
 
-    <form class="logout" method="post" action="{% url 'logout' %}">
-      {% csrf_token %}
-      <button class="btn btn--logout" type="submit">Выйти</button>
-    </form>
+    <div class="page-head__tools">
+      <form class="logout" method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button class="btn btn--logout" type="submit">Выйти</button>
+      </form>
+
+      <!-- Иконка и логотип, 60x60 -->
+      <a class="brand" href="{% url 'home' %}" aria-label="На главную">
+        <img class="brand-icon" src="{% static 'pictures/icon.svg' %}"
+             width="60" height="60" alt="">
+        <img class="brand-logo" src="{% static 'pictures/logo.svg' %}"
+             width="60" height="60" alt="">
+      </a>
+    </div>
   </div>
 
   {% if messages %}

@@ -9,11 +9,16 @@
   --line-soft: #8A908A;
   --white:     #FFFFFF;
 
-  /* масштаб всей страницы: 1 — исходный, 1.3 — как на картинке 1 */
+  /* масштаб всей страницы: 1 — исходный, 1.3 — как на макете */
   --k: 1.3;
+
+  /* размер иконки и логотипа в правом верхнем углу */
+  --brand: 60px;
 }
 
-*{ box-sizing: border-box; }
+*,
+*::before,
+*::after{ box-sizing: border-box; }
 
 [hidden]{ display: none !important; }
 
@@ -27,7 +32,10 @@ body{
   line-height: 1.3;
 }
 
-button, input, select, textarea{
+button,
+input,
+select,
+textarea{
   font-family: inherit;
   color: inherit;
 }
@@ -38,7 +46,7 @@ button, input, select, textarea{
   padding: calc(16px * var(--k)) calc(24px * var(--k)) calc(56px * var(--k));
 }
 
-/* ---------- шапка: заголовок по центру + выход справа ---------- */
+/* ---------- шапка: заголовок по центру, справа выход и бренд ---------- */
 
 .page-head{
   position: relative;
@@ -51,11 +59,51 @@ button, input, select, textarea{
   text-align: center;
 }
 
-.logout{
+.page-head__tools{
   position: absolute;
-  top: 0;
+  top: calc(-6px * var(--k));
   right: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(28px * var(--k));
+}
+
+.logout{
   margin: 0;
+}
+
+/* иконка и логотип: 60x60, по правому краю страницы */
+.brand{
+  display: flex;
+  align-items: center;
+  gap: calc(24px * var(--k));
+  line-height: 0;
+  text-decoration: none;
+}
+
+.brand-icon,
+.brand-logo{
+  display: block;
+  width: var(--brand);
+  height: var(--brand);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: opacity .15s ease;
+}
+
+.brand-logo{
+  border-radius: 50%;
+}
+
+.brand:hover .brand-icon,
+.brand:hover .brand-logo{
+  opacity: .75;
+}
+
+.brand:focus-visible{
+  outline: 2px solid #2E7D32;
+  outline-offset: 4px;
 }
 
 /* ---------- сообщения ---------- */
@@ -86,7 +134,7 @@ button, input, select, textarea{
 /* ---------- поиск и фильтр ---------- */
 
 .search-form{
-  width: min(calc(990px * var(--k)), 100%);
+  width: min(calc(740px * var(--k)), 100%);
   margin: 0 auto calc(20px * var(--k));
 }
 
@@ -120,7 +168,7 @@ button, input, select, textarea{
   flex-direction: column;
   gap: calc(4px * var(--k));
   margin-top: calc(14px * var(--k));
-  width: calc(240px * var(--k));
+  width: calc(180px * var(--k));
   max-width: 100%;
 }
 .filter__label{ font-size: calc(20px * var(--k)); line-height: 1.3; }
@@ -169,11 +217,11 @@ button, input, select, textarea{
 .btn:disabled,
 .btn[disabled]{ cursor: not-allowed; opacity: .6; }
 
-a.btn{ display: inline-block; text-align: center; text-decoration: none; box-sizing: border-box; }
+a.btn{ display: inline-block; text-align: center; text-decoration: none; }
 
 .btn--search{
   height: calc(44px * var(--k));
-  padding: 0 calc(16px * var(--k));
+  padding: 0 calc(14px * var(--k));
   font-size: calc(20px * var(--k));
   background: var(--bg);
 }
@@ -201,14 +249,12 @@ a.btn{ display: inline-block; text-align: center; text-decoration: none; box-siz
   line-height: 1.25;
 }
 
-/* кнопка под списком партнёров: уже и со сдвигом вправо, как на макете */
 .btn--realization{
   display: flex;
   width: 76%;
   margin: calc(20px * var(--k)) 0 0 16%;
 }
 
-/* выход: вторичное действие, поэтому светлее остальных кнопок */
 .btn--logout{
   height: calc(40px * var(--k));
   padding: 0 calc(18px * var(--k));
@@ -336,6 +382,8 @@ a.btn{ display: inline-block; text-align: center; text-decoration: none; box-siz
 /* ---------- адаптив ---------- */
 
 @media (max-width: 1000px){
+  :root{ --brand: 48px; }
+
   .layout{ grid-template-columns: 1fr; gap: calc(24px * var(--k)); }
   .actions{ margin-top: 0; gap: calc(20px * var(--k)); }
   .page-title{ font-size: calc(22px * var(--k)); }
@@ -344,22 +392,30 @@ a.btn{ display: inline-block; text-align: center; text-decoration: none; box-siz
   .search-row{ gap: calc(14px * var(--k)); }
   .search-input{ font-size: calc(17px * var(--k)); }
   .table-foot{ font-size: calc(16px * var(--k)); }
+  .page-head__tools{ top: 0; gap: calc(16px * var(--k)); }
 }
 
-/* на узких экранах кнопка выхода встаёт в строку с заголовком */
 @media (max-width: 700px){
+  :root{ --brand: 40px; }
+
   .page-head{
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: calc(12px * var(--k));
-    margin-bottom: calc(26px * var(--k));
+    margin-bottom: calc(20px * var(--k));
   }
   .page-head .page-title{
     margin: 0;
     font-size: calc(22px * var(--k));
     text-align: left;
+    flex: 1 1 auto;
   }
-  .logout{ position: static; }
+  .page-head__tools{
+    position: static;
+    margin-left: auto;
+    gap: calc(12px * var(--k));
+  }
   .btn--logout{ height: calc(44px * var(--k)); padding: 0 calc(14px * var(--k)); }
+  .brand{ gap: calc(12px * var(--k)); }
 }

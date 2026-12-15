@@ -1,7 +1,3 @@
-"""
-Django settings for ShoePartners project.
-"""
-
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -76,6 +72,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Custom user model (должно быть задано ДО первой миграции)
 
 AUTH_USER_MODEL = 'partners.User'
+# Авторизация
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "home"
 
 
 # Password validation

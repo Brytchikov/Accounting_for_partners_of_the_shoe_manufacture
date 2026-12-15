@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добавление пользователя</title>
+    <link rel="stylesheet" href="{% static 'styles4.css' %}">
+</head>
+<body>
+<div class="page">
+    <header class="header">
+        <h1 class="title">Добавление<br>пользователя</h1>
+        <div class="header-icons">
+            <img class="icon-logo" src="{% static 'pictures/logo.svg' %}" alt="Логотип">
+            <img class="icon-shoe" src="{% static 'pictures/icon.svg' %}" alt="Обувь">
+        </div>
+    </header>
+
+    <form class="form" method="post" action="{% url 'user_create' %}">
+        {% csrf_token %}
+
+        {% if error %}
+            <div class="form-error">{{ error }}</div>
+        {% endif %}
+
+        <div class="columns">
+            <div class="column">
+                <input class="field" type="text" name="last_name" placeholder="Фамилия"
+                       value="{{ values.last_name }}" required>
+
+                <input class="field" type="text" name="first_name" placeholder="Имя"
+                       value="{{ values.first_name }}" required>
+
+                <input class="field" type="text" name="patronymic" placeholder="Отчество"
+                       value="{{ values.patronymic }}">
+
+                <input class="field field-date" type="text" name="birth_date"
+                       placeholder="Дата рождения" value="{{ values.birth_date }}"
+                       onfocus="this.type='date'"
+                       onblur="if(!this.value){this.type='text'}" required>
+
+                <select class="field field-select" name="role" required>
+                    <option value="" disabled {% if not values.role %}selected{% endif %}>Роль пользователя</option>
+                    {% for role in roles %}
+                        <option value="{{ role.pk }}" {% if values.role == role.pk|stringformat:"s" %}selected{% endif %}>{{ role.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="column">
+                <input class="field" type="text" name="username" placeholder="Введите логин"
+                       value="{{ values.username }}" autocomplete="off" required>
+
+                <input class="field" type="password" name="password" placeholder="Введите пароль"
+                       autocomplete="new-password" required>
+            </div>
+        </div>
+
+        <div class="buttons">
+            <a class="btn btn-cancel" href="{% url 'home' %}">Отмена</a>
+            <button class="btn btn-save" type="submit">Сохранить</button>
+        </div>
+    </form>
+</div>
+</body>
+</html>

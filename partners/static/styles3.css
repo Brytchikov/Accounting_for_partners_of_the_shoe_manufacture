@@ -15,6 +15,8 @@
 
 *{ box-sizing: border-box; }
 
+[hidden]{ display: none !important; }
+
 body{
   margin: 0;
   min-height: 100vh;
@@ -36,12 +38,50 @@ button, input, select, textarea{
   padding: calc(16px * var(--k)) calc(24px * var(--k)) calc(56px * var(--k));
 }
 
+/* ---------- шапка: заголовок по центру + выход справа ---------- */
+
+.page-head{
+  position: relative;
+}
+
 .page-title{
   margin: 0 0 calc(26px * var(--k));
   font-size: calc(28px * var(--k));
   font-weight: 400;
   text-align: center;
 }
+
+.logout{
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+
+/* ---------- сообщения ---------- */
+
+.messages{
+  list-style: none;
+  margin: 0 0 calc(16px * var(--k));
+  padding: 0;
+}
+
+.messages__item{
+  padding: calc(10px * var(--k)) calc(14px * var(--k));
+  border-radius: calc(4px * var(--k));
+  font-size: calc(16px * var(--k));
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--line-soft);
+}
+
+.messages__item + .messages__item{ margin-top: calc(8px * var(--k)); }
+
+.messages__item--success{ background: #EAF7EC; color: #1B5E20; border-color: #B7E1BD; }
+.messages__item--error{ background: #FDECEA; color: #B71C1C; border-color: #F5C6CB; }
+.messages__item--warning{ background: #FFF6E5; color: #8A5A00; border-color: #F2D9A8; }
+.messages__item--info,
+.messages__item--debug{ background: var(--btn); color: var(--ink); border-color: var(--line-soft); }
 
 /* ---------- поиск и фильтр ---------- */
 
@@ -100,6 +140,13 @@ button, input, select, textarea{
   color: var(--ink);
 }
 
+.filter__reset{
+  margin: calc(10px * var(--k)) 0 0;
+  font-size: calc(16px * var(--k));
+}
+.filter__reset a{ color: var(--ink-mute); }
+.filter__reset a:hover{ color: var(--ink); }
+
 /* ---------- кнопки ---------- */
 
 .btn{
@@ -119,6 +166,10 @@ button, input, select, textarea{
 .btn:hover{ background: #FBDFC0; }
 .btn:active{ transform: translateY(1px); }
 .btn:focus-visible{ outline: 2px solid #2E7D32; outline-offset: 2px; }
+.btn:disabled,
+.btn[disabled]{ cursor: not-allowed; opacity: .6; }
+
+a.btn{ display: inline-block; text-align: center; text-decoration: none; box-sizing: border-box; }
 
 .btn--search{
   height: calc(44px * var(--k));
@@ -157,6 +208,15 @@ button, input, select, textarea{
   margin: calc(20px * var(--k)) 0 0 16%;
 }
 
+/* выход: вторичное действие, поэтому светлее остальных кнопок */
+.btn--logout{
+  height: calc(40px * var(--k));
+  padding: 0 calc(18px * var(--k));
+  font-size: calc(17px * var(--k));
+  background: var(--white);
+}
+.btn--logout:hover{ background: #FBDFC0; }
+
 /* ---------- сетка страницы ---------- */
 
 .layout{
@@ -167,6 +227,15 @@ button, input, select, textarea{
 }
 
 /* ---------- таблица ---------- */
+
+.results{
+  min-width: 0;
+  transition: opacity .15s ease-in-out;
+}
+.results.is-loading{
+  opacity: .55;
+  pointer-events: none;
+}
 
 .table-card{
   background: var(--btn);
@@ -264,6 +333,8 @@ button, input, select, textarea{
 }
 .card-form .btn{ height: calc(46px * var(--k)); font-size: calc(20px * var(--k)); }
 
+/* ---------- адаптив ---------- */
+
 @media (max-width: 1000px){
   .layout{ grid-template-columns: 1fr; gap: calc(24px * var(--k)); }
   .actions{ margin-top: 0; gap: calc(20px * var(--k)); }
@@ -273,4 +344,22 @@ button, input, select, textarea{
   .search-row{ gap: calc(14px * var(--k)); }
   .search-input{ font-size: calc(17px * var(--k)); }
   .table-foot{ font-size: calc(16px * var(--k)); }
+}
+
+/* на узких экранах кнопка выхода встаёт в строку с заголовком */
+@media (max-width: 700px){
+  .page-head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(12px * var(--k));
+    margin-bottom: calc(26px * var(--k));
+  }
+  .page-head .page-title{
+    margin: 0;
+    font-size: calc(22px * var(--k));
+    text-align: left;
+  }
+  .logout{ position: static; }
+  .btn--logout{ height: calc(44px * var(--k)); padding: 0 calc(14px * var(--k)); }
 }

@@ -14,6 +14,8 @@ from django.views.decorators.http import require_http_methods
 
 from .models import Role, User, Partner, PartnerType
 from .permissions import ADMIN, MANAGER, admin_only, admin_or_manager, role_required
+from django.contrib.auth import authenticate, login, logout
+from django.views.decorators.http import require_http_methods, require_POST
 
 FIELDS = (
     "last_name", "first_name", "patronymic", "birth_date",
@@ -179,6 +181,13 @@ def home(request):
         "selected_type": selected_type,
         "types": PartnerType.objects.order_by("name"),
     })
+from django.views.decorators.http import require_POST
+
+@require_POST
+def logout_view(request):
+    logout(request)
+    messages.success(request, "Вы вышли из системы.")
+    return redirect("login")
 
 
 # ---- Менеджер и администратор ----

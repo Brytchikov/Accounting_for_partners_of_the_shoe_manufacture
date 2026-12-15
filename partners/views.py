@@ -18,7 +18,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .models import Partner, PartnerType, Role, User, Sale
+from .models import Partner, PartnerType, Role, User, Sale, ProductType, Material
 from .permissions import ADMIN, MANAGER, admin_only, admin_or_manager, role_required
 
 # Имена маршрутов из urls.py: без суффикса — вход в раздел (pk=None),
@@ -350,11 +350,150 @@ def realization(request):
     })
 
 
+# ---------------------------------------------------------------- расчёт материала
+
+MATERIAL_UNITS = ("кг", "м", "м²", "м³", "л", "шт", "т", "пог. м")
+MATERIAL_UNIT_DEFAULT = "кг"
+
+MATERIAL_FORM_FIELDS = (
+    "product_type_id", "material_id", "quantity",
+    "defect_rate", "consumption_rate", "unit",
+)
+
+
+def _material_form_values(post=None):
+    """Значения формы: пустая при GET, из POST при отправке."""
+    values = {name: "" for name in MATERIAL_FORM_FIELDS}
+    values["unit"] = MATERIAL_UNIT_DEFAULT
+    if post is not None:
+        for name in MATERIAL_FORM_FIELDS:
+            values[name] = (post.get(name) or "").strip()
+        if not values["unit"]:
+            values["unit"] = MATERIAL_UNIT_DEFAULT
+    return values
+
+
+def _parse_material_form(post):
+    """Читает и проверяет форму расчёта.
+
+    Возвращает (values, cleaned, errors), errors — словарь {поле: текст},
+    чтобы шаблон подсветил конкретный input, как на макете.
+    """
+    values = _material_form_values(post)
+    errors = {}
+
+    # ID типа продукции
+    product_type = None
+    raw = values["product_type_id"]
+    if not raw:
+        errors["product_type_id"] = "Обязательное поле"
+    elif not raw.isdigit():
+        errors["product_type_id"] = "ID — целое положительное число"
+    else:
+        product_type = ProductType.objects.filter(pk=int(raw)).first()
+        if product_type is None:
+            errors["product_type_id"] = (
+                f"Ошибка: типа продукции с ID {raw} нет в справочнике"
+            )
+
+    # ID материала
+    material = None
+    raw = values["material_id"]
+    if not raw:
+        errors["material_id"] = "Обязательное поле"
+    elif not raw.isdigit():
+        errors["material_id"] = "ID — целое положительное число"
+    else:
+        material = Material.objects.filter(pk=int(raw)).first()
+        if material is None:
+            errors["material_id"] = f"Ошибка: материал с ID {raw} не найден"
+
+    # Количество изделий — целое больше нуля
+    quantity = None
+    raw = values["quantity"]
+    if not raw:
+        errors["quantity"] = "Обязательное поле"
+    else:
+        try:
+            quantity = int(raw)
+        except ValueError:
+            errors["quantity"] = "Количество: целое число"
+        else:
+            if quantity <= 0:
+                errors["quantity"] = "Ошибка: количество должно быть больше нуля"
+
+    # Коэффициент брака — не отрицательный
+    defect_rate = None
+    raw = values["defect_rate"]
+    if not raw:
+        errors["defect_rate"] = "Обязательное поле"
+    else:
+        try:
+            defect_rate = float(raw.replace(",", "."))
+        except ValueError:
+            errors["defect_rate"] = "Коэффициент брака: число"
+        else:
+            if defect_rate < 0:
+                errors["defect_rate"] = "Ошибка: брак не может быть отрицательным"
+
+    # Норма расхода — больше нуля
+    consumption_rate = None
+    raw = values["consumption_rate"]
+    if not raw:
+        errors["consumption_rate"] = "Обязательное поле"
+    else:
+        try:
+            consumption_rate = float(raw.replace(",", "."))
+        except ValueError:
+            errors["consumption_rate"] = "Норма расхода: число"
+        else:
+            if consumption_rate <= 0:
+                errors["consumption_rate"] = "Ошибка: норма расхода должна быть больше нуля"
+
+    # Единица измерения — только из справочника
+    unit = values["unit"]
+    if unit not in MATERIAL_UNITS:
+        errors["unit"] = "Выберите единицу из списка"
+
+    cleaned = {
+        "product_type": product_type,
+        "material": material,
+        "quantity": quantity,
+        "defect_rate": defect_rate,
+        "consumption_rate": consumption_rate,
+        "unit": unit,
+    }
+    return values, cleaned, errors
+
+
 @admin_or_manager
+@require_http_methods(["GET", "POST"])
 def material_calc(request):
-    return HttpResponse("Расчёт потребности в материале")
+    """Расчёт потребности в материале.
 
+    Метод calc_material_demand(): количество × норма расхода × (1 + брак / 100).
+    В БД ничего не пишем — страница только считает и показывает результат.
+    """
+    values = _material_form_values()
+    errors = {}
+    result = None
 
+    if request.method == "POST":
+        values, cleaned, errors = _parse_material_form(request.POST)
+        if not errors:
+            result = round(
+                cleaned["quantity"]
+                * cleaned["consumption_rate"]
+                * (1 + cleaned["defect_rate"] / 100),
+                3,
+            )
+
+    return render(request, "partners/material_calc.html", {
+        "values": values,
+        "errors": errors,
+        "result": result,
+        "units": MATERIAL_UNITS,
+    })
 # ---------------------------------------------------------------- партнёры (только администратор)
 
 

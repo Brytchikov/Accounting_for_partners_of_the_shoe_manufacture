@@ -1,0 +1,147 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Расчёт потребности в материале</title>
+  <link rel="stylesheet" href="{% static 'styles7.css' %}">
+</head>
+<body class="material">
+
+  <header class="material__header">
+    <h1 class="material__title">Расчёт потребности в материале</h1>
+    <div class="material__tools">
+      <a class="material__icon" href="{% url 'home' %}" title="На главную">
+        <img src="{% static 'pictures/icon.svg' %}" alt="">
+      </a>
+      <span class="material__avatar">
+        <img src="{% static 'pictures/logo.svg' %}" alt="">
+      </span>
+    </div>
+  </header>
+
+  <main class="material__body">
+
+    <p class="material__hint">
+      Метод calc_material_demand(): количество × норма расхода × (1 + брак / 100)
+    </p>
+
+    <form class="material__form" method="post" action="{% url 'material_calc' %}">
+      {% csrf_token %}
+
+      <div class="material__grid">
+
+        <div class="material__field{% if errors.product_type_id %} material__field--error{% endif %}">
+          <label class="material__label" for="product_type_id">
+            ID типа продукции <span class="material__req">*</span>
+          </label>
+          <input class="material__input" type="text" id="product_type_id"
+                 name="product_type_id" value="{{ values.product_type_id }}" autocomplete="off">
+          {% if errors.product_type_id %}
+            <p class="material__error">{{ errors.product_type_id }}</p>
+          {% elif values.product_type_id %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+        <div class="material__field{% if errors.material_id %} material__field--error{% endif %}">
+          <label class="material__label" for="material_id">
+            ID материала <span class="material__req">*</span>
+          </label>
+          <input class="material__input" type="text" id="material_id"
+                 name="material_id" value="{{ values.material_id }}" autocomplete="off">
+          {% if errors.material_id %}
+            <p class="material__error">{{ errors.material_id }}</p>
+          {% elif values.material_id %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+        <div class="material__field{% if errors.quantity %} material__field--error{% endif %}">
+          <label class="material__label" for="quantity">
+            Количество изделий, шт <span class="material__req">*</span>
+          </label>
+          <input class="material__input" type="text" id="quantity"
+                 name="quantity" value="{{ values.quantity }}" autocomplete="off">
+          {% if errors.quantity %}
+            <p class="material__error">{{ errors.quantity }}</p>
+          {% elif values.quantity %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+        <div class="material__field{% if errors.defect_rate %} material__field--error{% endif %}">
+          <label class="material__label" for="defect_rate">
+            Коэффициент брака, % (Y) <span class="material__req">*</span>
+          </label>
+          <input class="material__input" type="text" id="defect_rate"
+                 name="defect_rate" value="{{ values.defect_rate }}" autocomplete="off">
+          {% if errors.defect_rate %}
+            <p class="material__error">{{ errors.defect_rate }}</p>
+          {% elif values.defect_rate %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+        <div class="material__field{% if errors.consumption_rate %} material__field--error{% endif %}">
+          <label class="material__label" for="consumption_rate">
+            Норма расхода на единицу <span class="material__req">*</span>
+          </label>
+          <input class="material__input" type="text" id="consumption_rate"
+                 name="consumption_rate" value="{{ values.consumption_rate }}" autocomplete="off">
+          {% if errors.consumption_rate %}
+            <p class="material__error">{{ errors.consumption_rate }}</p>
+          {% elif values.consumption_rate %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+        <div class="material__field{% if errors.unit %} material__field--error{% endif %}">
+          <label class="material__label" for="unit">Единица измерения</label>
+          <select class="material__select" id="unit" name="unit">
+            {% for unit in units %}
+              <option value="{{ unit }}"{% if unit == values.unit %} selected{% endif %}>{{ unit }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.unit %}
+            <p class="material__error">{{ errors.unit }}</p>
+          {% else %}
+            <p class="material__ok">поле заполнено верно</p>
+          {% endif %}
+        </div>
+
+      </div>
+
+      {% if result is not None %}
+        <div class="material__summary material__summary--ok">
+          <p class="material__summary-title">Расчёт выполнен</p>
+          <p class="material__summary-text">
+            Метод calc_material_demand() вернул {{ result|floatformat:"-3" }} {{ values.unit }}.
+            Данные в БД не отправлены.
+          </p>
+        </div>
+      {% elif errors %}
+        <div class="material__summary material__summary--error">
+          <p class="material__summary-title">
+            Ошибка расчета: проверьте корректность введенных ID и параметров
+          </p>
+          <p class="material__summary-text">
+            Метод calc_material_demand() вернул -1. Расчёт не выполнен, данные в БД не отправлены.
+          </p>
+        </div>
+      {% endif %}
+
+      <div class="material__actions">
+        <button type="button" class="material__btn material__btn--export"
+                onclick="window.print()">Экспорт в PDF</button>
+        <div class="material__actions-main">
+          <a class="material__btn material__btn--close" href="{% url 'home' %}">Закрыть</a>
+          <button type="submit" class="material__btn material__btn--calc">Рассчитать</button>
+        </div>
+      </div>
+    </form>
+
+  </main>
+
+</body>
+</html>

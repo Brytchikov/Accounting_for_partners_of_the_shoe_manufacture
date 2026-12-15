@@ -204,3 +204,25 @@ select.control option {
     outline: 3px solid rgba(0, 0, 0, 0.45);
     outline-offset: 2px;
 }
+
+/* ===== Иконка и логотип ===== */
+.brand-icon,
+.brand-logo {
+    position: absolute;
+    top: 28px;
+    display: block;
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.brand-icon { left: 1418px; }
+
+.brand-logo {
+    left: 1745px;
+    border-radius: 50%;
+    /* если в картинке нет собственного фона-круга — раскомментируйте:
+    background: #2E7D6F; */
+}

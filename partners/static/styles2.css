@@ -1,4 +1,7 @@
-* {
+/* ===== База ===== */
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
@@ -8,9 +11,12 @@ body {
     height: 100%;
     background: #E9FBEF;
     font-family: "Segoe UI", Arial, sans-serif;
+    color: #000;
 }
 
+/* ===== Страница ===== */
 .login-page {
+    position: relative;            /* якорь для абсолютных иконок */
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -24,6 +30,7 @@ body {
     font-weight: 400;
 }
 
+/* ===== Поля ===== */
 .login-fields {
     margin-top: 80px;
     display: flex;
@@ -56,13 +63,20 @@ body {
     box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
 }
 
-.login-error {
+/* ===== Сообщения ===== */
+.login-message {
     margin: -60px 0 0;
-    color: #c00000;
+    color: #1B7F3B;
     font-size: 18px;
 }
 
-/* Кнопки */
+.login-error {
+    margin: -60px 0 0;
+    color: #C00000;
+    font-size: 18px;
+}
+
+/* ===== Кнопки ===== */
 .login-buttons {
     margin-top: auto;
     display: flex;
@@ -113,4 +127,83 @@ body {
 .login-buttons .btn:focus-visible {
     outline: 3px solid rgba(0, 0, 0, 0.45);
     outline-offset: 2px;
+}
+
+/* ===== Иконка и логотип, 60x60 ===== */
+.brand {
+    position: absolute;
+    top: 28px;
+    right: 80px;
+    display: flex;
+    align-items: center;
+    gap: 30px;
+    line-height: 0;
+    text-decoration: none;
+}
+
+.brand-icon,
+.brand-logo {
+    display: block;
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: opacity 0.15s ease;
+}
+
+.brand-logo {
+    border-radius: 50%;
+}
+
+.brand:hover .brand-icon,
+.brand:hover .brand-logo {
+    opacity: 0.75;
+}
+
+.brand:focus-visible {
+    outline: 3px solid rgba(0, 0, 0, 0.45);
+    outline-offset: 4px;
+}
+
+/* ===== Узкий экран: иконки не наезжают на заголовок ===== */
+@media (max-width: 820px) {
+    .login-page {
+        padding: 32px 24px;
+    }
+
+    .brand {
+        top: 16px;
+        right: 20px;
+        gap: 16px;
+    }
+
+    .brand-icon,
+    .brand-logo {
+        width: 40px;
+        height: 40px;
+    }
+
+    .login-title {
+        margin-top: 56px;
+        font-size: 28px;
+    }
+
+    .login-fields {
+        margin-top: 48px;
+        gap: 48px;
+    }
+
+    .login-fields input {
+        font-size: 22px;
+        height: 40px;
+    }
+
+    .login-buttons {
+        gap: 40px;
+    }
+
+    .login-buttons .btn {
+        width: 132px;
+    }
 }

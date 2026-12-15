@@ -213,7 +213,7 @@ a.btn{ display: inline-block; text-align: center; text-decoration: none; box-siz
   height: calc(40px * var(--k));
   padding: 0 calc(18px * var(--k));
   font-size: calc(17px * var(--k));
-  background: var(--white);
+  background: var(--btn);
 }
 .btn--logout:hover{ background: #FBDFC0; }
 

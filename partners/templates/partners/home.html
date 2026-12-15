@@ -9,9 +9,24 @@
 </head>
 <body>
 <main class="page">
-  <h1 class="page-title">Главная страница</h1>
+  <div class="page-head">
+    <h1 class="page-title">Главная страница</h1>
 
-  <form class="search-form" method="get">
+    <form class="logout" method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="btn btn--logout" type="submit">Выйти</button>
+    </form>
+  </div>
+
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}
+        <li class="messages__item messages__item--{{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <form class="search-form" method="get" id="partner-filters" action="{{ request.path }}">
     <div class="search-row">
       <input class="search-input" type="text" name="q" value="{{ query }}"
              placeholder="Введите ФИО директора или наименование партнёра" aria-label="Поиск партнёра">
@@ -20,8 +35,7 @@
 
     <div class="filter">
       <label class="filter__label" for="partner-type">Тип партнёра</label>
-      <select class="filter__select" id="partner-type" name="type"
-              onchange="this.form.submit()">
+      <select class="filter__select" id="partner-type" name="type">
         <option value="">Все типы</option>
         {% for t in types %}
           <option value="{{ t.pk }}"
@@ -32,15 +46,14 @@
       </select>
     </div>
 
-    {% if query or selected_type %}
-      <p class="filter__reset">
-        <a href="./">Сбросить фильтры</a>
-      </p>
-    {% endif %}
+    <p class="filter__reset" id="filters-reset"
+       {% if not query and not selected_type %}hidden{% endif %}>
+      <a href="{{ request.path }}">Сбросить фильтры</a>
+    </p>
   </form>
 
   <div class="layout">
-    <div class="results">
+    <div class="results" id="results" aria-busy="false">
       <section class="table-card">
         <div class="table-card__top">
           <button class="btn btn--export" type="button" disabled
@@ -78,19 +91,22 @@
         </ul>
       </section>
 
-      <p class="table-foot">Найдено: {{ partners|length }}</p>
+      <p class="table-foot" role="status">Найдено: {{ partners|length }}</p>
 
-      <button class="btn btn--big btn--realization" type="button" disabled>Реализация продукции партнером</button>
+      <a class="btn btn--big btn--realization"
+         href="{% url 'realization' %}">Реализация продукции партнером</a>
     </div>
 
     <nav class="actions">
-      <button class="btn btn--big" type="button" disabled>Добавить партнёра</button>
-      <button class="btn btn--big" type="button" disabled>Рассчитать потребность в материале</button>
-      <button class="btn btn--big" type="button" disabled>Скидки партнёрам</button>
-      <button class="btn btn--big" type="button" disabled>Создать пользователя с ролью</button>
-      <button class="btn btn--big" type="button" disabled>Изменить пользователя или роль</button>
+      <a class="btn btn--big" href="{% url 'partner_add' %}">Добавить или изменить партнёра</a>
+      <a class="btn btn--big" href="{% url 'material_calc' %}">Рассчитать потребность в материале</a>
+      <a class="btn btn--big" href="{% url 'discounts' %}">Скидки партнёрам</a>
+      <a class="btn btn--big" href="{% url 'user_create' %}">Создать пользователя с ролью</a>
+      <a class="btn btn--big" href="{% url 'user_edit' %}">Изменить пользователя или роль</a>
     </nav>
   </div>
 </main>
+
+<script src="{% static 'home.js' %}" defer></script>
 </body>
 </html>

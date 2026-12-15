@@ -15,5 +15,5 @@ urlpatterns = [
     path('partners/add/', views.partner_add, name='partner_add'),
     path('discounts/', views.discounts, name='discounts'),
     path('users/create/', views.user_create, name='user_create'),
-    path('users/edit/', views.user_edit, name='user_edit'),
+    path('users/<int:pk>/edit/', views.user_edit, name='user_edit'),
 ]

@@ -1,0 +1,330 @@
+/* =========================================================
+   styles6.css
+   Фон страниц и таблиц: #E9FBEF
+   Иконки в шапке: 60×60
+   ========================================================= */
+
+/* ---------- переменные ---------- */
+
+:root {
+  --bg: #E9FBEF;
+  --ink: #1C1C1C;
+  --line: #1C1C1C;
+  --muted: #8A9A90;
+  --teal: #16706B;
+  --orange: #E8563C;
+  --danger: #B42318;
+
+  --icon-size: 60px;   /* логотип и аватар в шапке */
+  --avatar: 60px;
+  --page-pad: 57px;
+}
+
+/* ---------- база ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: "Inter", "Golos Text", "Segoe UI", "PT Sans", Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--ink); }
+
+h1, h2, h3 {
+  margin: 0;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+h1 { font-size: 26px; line-height: 1.2; }
+h2 { font-size: 20px; line-height: 1.25; }
+
+/* ---------- каркас страницы ---------- */
+
+.realization,
+.page {
+  min-height: 100vh;
+  padding: 30px var(--page-pad) 60px;
+  background: var(--bg);
+}
+
+/* ---------- верхняя полоса ---------- */
+
+.realization__top,
+.page__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--icon-size);
+}
+
+.realization__back,
+.btn-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 136px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px/1 inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.realization__back:hover,
+.btn-back:hover { background: rgba(28, 28, 28, .06); }
+
+.realization__back:focus-visible,
+.btn-back:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.realization__actions,
+.page__actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-right: 36px; /* в макете иконки не доходят до края таблицы */
+}
+
+/* логотип / иконка: квадратный бокс, SVG не деформируется */
+.realization__icon,
+.realization__logo,
+.page__logo,
+.icon-btn img,
+.icon-btn svg {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  object-fit: contain;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+
+/* аватар: круг с бирюзовой подложкой */
+.realization__avatar,
+.page__avatar,
+.avatar {
+  flex: 0 0 auto;
+  width: var(--avatar);
+  height: var(--avatar);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--teal);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.realization__avatar img,
+.page__avatar img,
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- заголовок страницы ---------- */
+
+.realization__title,
+.page__title {
+  margin: 18px 0 14px;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+/* ---------- таблица ---------- */
+
+.realization__table,
+.data-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--bg);
+}
+
+.realization__table th,
+.realization__table td,
+.data-table th,
+.data-table td {
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+.realization__table thead th,
+.data-table thead th {
+  height: 46px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.realization__table thead th:first-child { text-align: left; }
+
+.realization__table tbody td,
+.data-table tbody td {
+  height: 42px;
+  vertical-align: middle;
+}
+
+.realization__num,
+.is-center { text-align: center; }
+
+/* доли колонок «Истории реализации»: 50 / 25 / 25 */
+.realization__table col:nth-child(1) { width: 50%; }
+.realization__table col:nth-child(2) { width: 25%; }
+.realization__table col:nth-child(3) { width: 25%; }
+
+/* пустые строки-заглушки */
+.realization__row--empty td { height: 42px; }
+
+/* ---------- подпись под таблицей ---------- */
+
+.realization__total,
+.records-total {
+  margin: 11px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- формы ---------- */
+
+.form {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.form__row {
+  margin: 0 0 16px;
+}
+
+.form__label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.form__input,
+.form__select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.form__input:focus,
+.form__select:focus {
+  outline: 2px solid var(--line);
+  outline-offset: 1px;
+}
+
+.form__error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 136px;
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px/1 inherit;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.form__submit:hover { background: rgba(28, 28, 28, .06); }
+
+.form__submit:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* ---------- сообщения ---------- */
+
+.message {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: #DFF4E7;
+  font-size: 14px;
+}
+
+.message--error {
+  background: #FBE9E7;
+}
+
+/* ---------- адаптив ---------- */
+
+@media (max-width: 900px) {
+  :root {
+    --page-pad: 16px;
+    --icon-size: 40px;
+    --avatar: 40px;
+  }
+
+  .realization,
+  .page { padding: 20px var(--page-pad) 40px; }
+
+  .realization__title,
+  .page__title { font-size: 21px; margin: 14px 0 12px; }
+
+  .realization__back,
+  .btn-back { width: 104px; height: 32px; font-size: 13px; }
+
+  .realization__actions,
+  .page__actions { gap: 16px; padding-right: 0; }
+
+  .realization__table thead th,
+  .data-table thead th { height: 40px; font-size: 13px; }
+
+  .realization__table tbody td,
+  .data-table tbody td { height: 38px; }
+}

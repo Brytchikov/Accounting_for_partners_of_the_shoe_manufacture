@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>История реализации</title>
+  <link rel="stylesheet" href="{% static 'styles6.css' %}">
+</head>
+<body>
+  <main class="realization">
+
+    <header class="realization__top">
+      <a class="realization__back" href="{% url 'home' %}">Назад</a>
+
+      <div class="realization__actions">
+        <!-- иконка-палитра: слева от аватара, как в макете -->
+        <img class="realization__icon"
+             src="{% static 'pictures/icon.svg' %}"
+             alt="" width="40" height="28">
+
+        <a class="realization__avatar" href="{% url 'home' %}" aria-label="Профиль">
+          <img src="{% static 'pictures/logo.svg' %}" alt="">
+        </a>
+      </div>
+    </header>
+
+    <h1 class="realization__title">История реализации</h1>
+
+    <table class="realization__table">
+      <colgroup>
+        <col><col><col>
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Наименование продукции</th>
+          <th scope="col">Количество единиц</th>
+          <th scope="col">Дата продажи</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in sales %}
+          <tr>
+            <td>{{ sale.product.name }}</td>
+            <td class="realization__num">{{ sale.quantity }}</td>
+            <td class="realization__num">{{ sale.sale_date|date:"d.m.Y" }}</td>
+          </tr>
+        {% empty %}
+          <tr class="realization__row--empty"><td>&nbsp;</td><td></td><td></td></tr>
+          <tr class="realization__row--empty"><td>&nbsp;</td><td></td><td></td></tr>
+          <tr class="realization__row--empty"><td>&nbsp;</td><td></td><td></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <p class="realization__total">Всего записей:{% if total %} {{ total }}{% endif %}</p>
+
+  </main>
+</body>
+</html>

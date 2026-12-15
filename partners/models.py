@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import timezone
 
 
 def percent_validators():
@@ -26,6 +27,7 @@ class Role(models.Model):
 class User(AbstractUser):
     # логин = username, пароль_хэш = password (оба уже есть в AbstractUser)
     full_name = models.CharField("ФИО", max_length=200, blank=True)
+    patronymic = models.CharField("отчество", max_length=100, blank=True)
     birth_date = models.DateField("дата рождения", null=True, blank=True)
     role = models.ForeignKey(
         Role, verbose_name="роль", on_delete=models.PROTECT,
@@ -41,11 +43,13 @@ class User(AbstractUser):
         return self.full_name or self.username
 
     def save(self, *args, **kwargs):
-        # full_name заполняется из частей ФИО, если его не задали явно —
+        # full_name собирается из частей ФИО, если его не задали явно —
         # иначе при создании через админку/скрипт он останется пустым
         if not self.full_name:
-            parts = (self.last_name, self.first_name, self.patronymic) if hasattr(self, "patronymic") else (self.last_name, self.first_name)
-            self.full_name = " ".join(p for p in parts if p)[:200]
+            parts = (self.last_name, self.first_name, self.patronymic)
+            self.full_name = " ".join(
+                p.strip() for p in parts if p and p.strip()
+            )[:200]
         super().save(*args, **kwargs)
 
 
@@ -64,7 +68,17 @@ class PartnerType(models.Model):
         return self.name
 
 
+class PartnerQuerySet(models.QuerySet):
+    def with_card_data(self):
+        """Данные для карточек главной страницы: тип партнёра и его скидки."""
+        return self.select_related("partner_type").prefetch_related(
+            "discounts__discount_level"
+        )
+
+
 class Partner(models.Model):
+    RATING_MAX = 100  # верхняя граница шкалы рейтинга (валидаторы: 0–100)
+
     partner_type = models.ForeignKey(
         PartnerType, verbose_name="тип партнёра", on_delete=models.PROTECT,
         related_name="partners",
@@ -78,7 +92,7 @@ class Partner(models.Model):
         "ИНН", max_length=12, blank=True,
         validators=[
             # ИНН юрлица — 10 цифр, ИП/физлица — 12
-            __import__("django.core.validators", fromlist=["RegexValidator"]).RegexValidator(
+            RegexValidator(
                 regex=r"^\d{10}(\d{2})?$",
                 message="ИНН должен состоять из 10 или 12 цифр.",
             )
@@ -89,6 +103,8 @@ class Partner(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(100)],
     )
 
+    objects = PartnerQuerySet.as_manager()
+
     class Meta:
         db_table = "partner"
         verbose_name = "партнёр"
@@ -98,11 +114,29 @@ class Partner(models.Model):
     def __str__(self):
         return self.name
 
+    # --- рейтинг в процентах (то, что выводится в карточке) ---
+
+    @property
+    def rating_percent(self):
+        """Рейтинг, приведённый к процентам от максимума шкалы.
+
+        При RATING_MAX = 100 совпадает с самим рейтингом; при шкале 0–5
+        достаточно поменять RATING_MAX, и 4 превратится в 80.
+        Целочисленная арифметика — без «10.00%» и запятых в шаблоне.
+        """
+        return self.rating * 100 // self.RATING_MAX
+
+    # --- скидки ---
+
     @property
     def current_discount(self):
-        """Самая свежая скидка партнёра (PartnerDiscount) или None."""
-        # именно .all(), а не .filter() — так результат берётся из prefetch_related
-        return self.discounts.all().first()
+        """Самая свежая уже вступившая в силу скидка (PartnerDiscount) или None."""
+        today = timezone.localdate()
+        # перебор по .all() берёт данные из prefetch_related, без запросов на карточку
+        for discount in self.discounts.all():  # ordering: -calc_date
+            if discount.calc_date <= today:
+                return discount
+        return None
 
     @property
     def current_discount_percent(self):
@@ -301,6 +335,7 @@ class ConsumptionRate(models.Model):  # Норма_расхода
 
     def __str__(self):
         return f"{self.product_type}: {self.material} — {self.quantity_per_unit}"
+
 
 # ---------- Журнал ----------
 

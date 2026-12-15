@@ -39,7 +39,8 @@
   <form class="search-form" method="get" id="partner-filters" action="{{ request.path }}">
     <div class="search-row">
       <input class="search-input" type="text" name="q" value="{{ query }}"
-             placeholder="Введите ФИО директора или наименование партнёра" aria-label="Поиск партнёра">
+             placeholder="Введите ФИО директора или наименование партнёра"
+             aria-label="Поиск партнёра">
       <button class="btn btn--search" type="submit">Найти</button>
     </div>
 
@@ -66,8 +67,17 @@
     <div class="results" id="results" aria-busy="false">
       <section class="table-card">
         <div class="table-card__top">
-          <button class="btn btn--export" type="button" disabled
-                  title="Экспорт пока не реализован">Экспорт в Excel</button>
+          {% url 'partner_export' as export_url %}
+          {% if partners %}
+            <!-- Ссылка несёт текущие фильтры: выгружается ровно то, что в таблице -->
+            <a class="btn btn--export"
+               href="{{ export_url }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
+               title="Скачать показанный список в Excel">Экспорт в Excel</a>
+          {% else %}
+            <span class="btn btn--export btn--export--disabled"
+                  role="button" aria-disabled="true"
+                  title="Список пуст — выгружать нечего">Экспорт в Excel</span>
+          {% endif %}
         </div>
 
         <ul class="rows">
@@ -75,13 +85,7 @@
             <li class="row">
               <div class="row__head">
                 <span class="row__title">{{ partner.partner_type.name }} | {{ partner.name }}</span>
-                <span class="row__percent">
-                  {% if partner.current_discount_percent is not None %}
-                    {{ partner.current_discount_percent }}%
-                  {% else %}
-                    —
-                  {% endif %}
-                </span>
+                <span class="row__percent">{{ partner.rating_percent }}%</span>
               </div>
               <div class="row__meta">
                 <div>{{ partner.director_name }}</div>

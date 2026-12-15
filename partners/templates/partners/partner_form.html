@@ -1,0 +1,132 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Партнер</title>
+    <link rel="stylesheet" href="{% static 'styles5.css' %}">
+</head>
+<body>
+<div class="page">
+
+    <header class="topbar">
+        <h1 class="topbar__title">Партнер</h1>
+    </header>
+
+    <div class="navbar">
+        <nav class="tabs">
+            <a class="tab{% if mode == 'add' %} tab--active{% endif %}" href="{% url 'partner_add' %}">
+                Добавить партнера
+            </a>
+            <a class="tab{% if mode == 'edit' %} tab--active{% endif %}" href="{% url 'partner_edit' %}">
+                Изменить партнера
+            </a>
+        </nav>
+
+        <div class="topbar__actions">
+            <a class="icon-btn" href="{% url 'partner_add' %}" title="Добавить партнёра">
+                <img src="{% static 'pictures/logo.svg' %}" alt="">
+            </a>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="avatar" type="submit" title="Выйти">
+                    <img src="{% static 'pictures/icon.svg' %}" alt="Логотип">
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="flash flash--{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% if errors %}
+        <div class="alert">Не удалось сохранить. Исправьте поля, выделенные красным.</div>
+    {% endif %}
+
+    <form class="partner-form" method="post" novalidate>
+        {% csrf_token %}
+
+        <div class="grid">
+            <div class="col">
+
+                <label class="field{% if errors.partner_type %} field--error{% endif %}">
+                    <span class="field__label">Тип партнера *</span>
+                    <select class="field__input" name="partner_type">
+                        <option value="">— выберите —</option>
+                        {% for t in types %}
+                            <option value="{{ t.pk }}"
+                                {% if values.partner_type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if errors.partner_type %}<span class="field__error">{{ errors.partner_type }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.director_name %} field--error{% endif %}">
+                    <span class="field__label">Директор *</span>
+                    <input class="field__input" type="text" name="director_name"
+                           value="{{ values.director_name }}" maxlength="150">
+                    {% if errors.director_name %}<span class="field__error">{{ errors.director_name }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.phone %} field--error{% endif %}">
+                    <span class="field__label">Телефон партнера *</span>
+                    <input class="field__input" type="tel" name="phone"
+                           value="{{ values.phone }}" placeholder="+7 223 322 22 32" maxlength="32">
+                    {% if errors.phone %}<span class="field__error">{{ errors.phone }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.legal_address %} field--error{% endif %}">
+                    <span class="field__label">Юридический адрес партнера *</span>
+                    <input class="field__input" type="text" name="legal_address"
+                           value="{{ values.legal_address }}" maxlength="255">
+                    {% if errors.legal_address %}<span class="field__error">{{ errors.legal_address }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.rating %} field--error{% endif %}">
+                    <span class="field__label">Рейтинг *</span>
+                    <input class="field__input" type="number" name="rating" min="0" max="10" step="1"
+                           value="{{ values.rating }}">
+                    {% if errors.rating %}<span class="field__error">{{ errors.rating }}</span>{% endif %}
+                </label>
+
+            </div>
+
+            <div class="col">
+
+                <label class="field{% if errors.name %} field--error{% endif %}">
+                    <span class="field__label">Наименование партнера *</span>
+                    <input class="field__input" type="text" name="name"
+                           value="{{ values.name }}" maxlength="200">
+                    {% if errors.name %}<span class="field__error">{{ errors.name }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.email %} field--error{% endif %}">
+                    <span class="field__label">Электронная почта партнера *</span>
+                    <input class="field__input" type="email" name="email"
+                           value="{{ values.email }}" maxlength="254">
+                    {% if errors.email %}<span class="field__error">{{ errors.email }}</span>{% endif %}
+                </label>
+
+                <label class="field{% if errors.inn %} field--error{% endif %}">
+                    <span class="field__label">ИНН *</span>
+                    <input class="field__input" type="text" name="inn" inputmode="numeric"
+                           value="{{ values.inn }}" maxlength="10">
+                    {% if errors.inn %}<span class="field__error">{{ errors.inn }}</span>{% endif %}
+                </label>
+
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="btn btn--primary" type="submit">Сохранить</button>
+            <a class="btn" href="{% url 'home' %}">Отмена</a>
+        </div>
+    </form>
+
+</div>
+</body>
+</html>

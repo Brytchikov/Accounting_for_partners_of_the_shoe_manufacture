@@ -301,3 +301,18 @@ class ConsumptionRate(models.Model):  # Норма_расхода
 
     def __str__(self):
         return f"{self.product_type}: {self.material} — {self.quantity_per_unit}"
+
+# ---------- Журнал ----------
+
+class AdminLoginLog(models.Model):
+    username = models.CharField("логин", max_length=150)
+    full_name = models.CharField("ФИО", max_length=200, blank=True)
+    role_name = models.CharField("роль", max_length=100, blank=True)
+    ip_address = models.GenericIPAddressField("IP-адрес", null=True, blank=True)
+    logged_at = models.DateTimeField("время входа", auto_now_add=True)
+
+    class Meta:
+        db_table = "admin_login_log"
+        verbose_name = "запись журнала входа"
+        verbose_name_plural = "журнал входа администраторов"
+        ordering = ["-logged_at"]

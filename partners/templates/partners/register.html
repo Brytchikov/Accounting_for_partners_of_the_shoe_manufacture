@@ -14,6 +14,14 @@
 
         <h1 class="title">Регистрация</h1>
 
+        <!-- Иконка и логотип: правый верхний угол, 60x60 -->
+        <a class="brand" href="{% url 'register' %}" aria-label="На главную">
+            <img class="brand-icon" src="{% static 'pictures/icon.svg' %}"
+                 width="60" height="60" alt="">
+            <img class="brand-logo" src="{% static 'pictures/logo.svg' %}"
+                 width="60" height="60" alt="Логотип">
+        </a>
+
         <!-- Левая колонка: ФИО, дата, роль -->
         <div class="box col1 row1">
             <input class="control" type="text" name="last_name" placeholder="Фамилия"

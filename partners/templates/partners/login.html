@@ -12,6 +12,14 @@
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
 
+        <!-- Иконка и логотип: правый верхний угол, 60x60 -->
+        <a class="brand" href="{% url 'login' %}" aria-label="На главную">
+            <img class="brand-icon" src="{% static 'pictures/icon.svg' %}"
+                 width="60" height="60" alt="">
+            <img class="brand-logo" src="{% static 'pictures/logo.svg' %}"
+                 width="60" height="60" alt="">
+        </a>
+
         <h1 class="login-title">Вход</h1>
 
         <div class="login-fields">
@@ -29,7 +37,7 @@
         </div>
 
         <div class="login-buttons">
-            <button type="button" class="btn btn-cancel">Отмена</button>
+            <button type="reset" class="btn btn-cancel">Отмена</button>
             <button type="submit" class="btn btn-next">Далее</button>
         </div>
     </form>

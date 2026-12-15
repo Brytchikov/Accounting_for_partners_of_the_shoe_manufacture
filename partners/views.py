@@ -19,6 +19,8 @@ FIELDS = (
     "role", "username", "username2",
 )
 
+USER_FORM_FIELDS = ("last_name", "first_name", "patronymic", "birth_date", "role", "username")
+
 
 @require_http_methods(["GET", "POST"])
 def register(request):
@@ -211,31 +213,28 @@ def discounts(request):
     return HttpResponse("Скидки партнёрам")
 
 
-@admin_only
-def user_create(request):
-    roles = Role.objects.order_by("name")
-
-    if request.method == "GET":
-        return render(request, "partners/user_create.html", {"roles": roles, "values": {}, "error": None})
-
-    post = request.POST
-    values = {name: post.get(name, "").strip() for name in
-              ("last_name", "first_name", "patronymic", "birth_date", "role", "username")}
+def _parse_user_form(post, roles, exclude_pk=None, password_required=True):
+    """Читает и проверяет форму пользователя.
+    Возвращает (values, password, cleaned, errors)."""
+    values = {name: post.get(name, "").strip() for name in USER_FORM_FIELDS}
     password = post.get("password", "")
     errors = []
 
     required = ("last_name", "first_name", "birth_date", "role", "username")
-    if any(not values[name] for name in required) or not password:
+    if any(not values[name] for name in required) or (password_required and not password):
         errors.append("Заполните все обязательные поля.")
 
-    # Логин
+    # Логин (при редактировании свой текущий логин не считается занятым)
     if values["username"]:
         try:
             User._meta.get_field("username").run_validators(values["username"])
         except ValidationError:
             errors.append("Логин: до 150 символов, только буквы, цифры и символы @ . + - _")
         else:
-            if User.objects.filter(username__iexact=values["username"]).exists():
+            taken = User.objects.filter(username__iexact=values["username"])
+            if exclude_pk is not None:
+                taken = taken.exclude(pk=exclude_pk)
+            if taken.exists():
                 errors.append("Пользователь с таким логином уже существует.")
 
     # ФИО
@@ -263,7 +262,20 @@ def user_create(request):
         if role is None:
             errors.append("Выбрана несуществующая роль.")
 
-    # Требования Django к паролю
+    cleaned = {"full_name": full_name, "birth_date": birth_date, "role": role}
+    return values, password, cleaned, errors
+
+
+@admin_only
+def user_create(request):
+    roles = Role.objects.order_by("name")
+
+    if request.method == "GET":
+        return render(request, "partners/user_create.html",
+                      {"roles": roles, "values": {}, "error": None})
+
+    values, password, cleaned, errors = _parse_user_form(request.POST, roles)
+
     if password and not errors:
         try:
             validate_password(
@@ -282,9 +294,9 @@ def user_create(request):
                     password=password,
                     first_name=values["first_name"],
                     last_name=values["last_name"],
-                    full_name=full_name,
-                    birth_date=birth_date,
-                    role=role,
+                    full_name=cleaned["full_name"],
+                    birth_date=cleaned["birth_date"],
+                    role=cleaned["role"],
                 )
         except IntegrityError:
             errors.append("Пользователь с таким логином уже существует.")
@@ -293,16 +305,25 @@ def user_create(request):
             return redirect("home")
 
     return render(request, "partners/user_create.html", {
-        "roles": roles,
-        "values": values,
-        "error": " ".join(errors),
+        "roles": roles, "values": values, "error": " ".join(errors),
     })
 
+
 @admin_only
-def user_edit(request, pk):
+def user_edit(request, pk=None):
+    users = User.objects.order_by("last_name", "first_name")
+
+    # /users/edit/ без id открывает первого пользователя из списка
+    if pk is None:
+        first = users.first()
+        if first is None:
+            messages.error(request, "Пользователей нет.")
+            return redirect("home")
+        return redirect("user_edit", pk=first.pk)
+
     target = get_object_or_404(User, pk=pk)
     roles = Role.objects.order_by("name")
-    ctx = {"roles": roles, "edit_user": target}
+    ctx = {"roles": roles, "users": users, "edit_user": target}
 
     if request.method == "GET":
         # Отчество отдельно не хранится: вычитаем "Фамилия Имя" из full_name
@@ -318,49 +339,12 @@ def user_edit(request, pk):
             "role": str(target.role_id or ""),
             "username": target.username,
         }
-        return render(request, "partners/user_create.html", {**ctx, "values": values, "error": None})
+        return render(request, "partners/user_edit.html", {**ctx, "values": values, "error": None})
 
-    post = request.POST
-    values = {name: post.get(name, "").strip() for name in
-              ("last_name", "first_name", "patronymic", "birth_date", "role", "username")}
-    password = post.get("password", "")  # пустой пароль = не менять
-    errors = []
-
-    required = ("last_name", "first_name", "birth_date", "role", "username")
-    if any(not values[name] for name in required):
-        errors.append("Заполните все обязательные поля.")
-
-    # Логин (свой текущий логин не считается занятым)
-    if values["username"]:
-        try:
-            User._meta.get_field("username").run_validators(values["username"])
-        except ValidationError:
-            errors.append("Логин: до 150 символов, только буквы, цифры и символы @ . + - _")
-        else:
-            if User.objects.filter(username__iexact=values["username"]).exclude(pk=target.pk).exists():
-                errors.append("Пользователь с таким логином уже существует.")
-
-    full_name = " ".join(
-        part for part in (values["last_name"], values["first_name"], values["patronymic"]) if part
+    # Пустой пароль = не менять
+    values, password, cleaned, errors = _parse_user_form(
+        request.POST, roles, exclude_pk=target.pk, password_required=False
     )
-    if len(full_name) > 200 or len(values["last_name"]) > 150 or len(values["first_name"]) > 150:
-        errors.append("ФИО слишком длинное.")
-
-    birth_date = None
-    if values["birth_date"]:
-        try:
-            birth_date = date.fromisoformat(values["birth_date"])
-        except ValueError:
-            errors.append("Дата рождения указана неверно.")
-        else:
-            if not date(1900, 1, 1) <= birth_date <= date.today():
-                errors.append("Дата рождения вне допустимого диапазона.")
-
-    role = None
-    if values["role"]:
-        role = roles.filter(pk=values["role"]).first() if values["role"].isdigit() else None
-        if role is None:
-            errors.append("Выбрана несуществующая роль.")
 
     if password and not errors:
         try:
@@ -372,9 +356,9 @@ def user_edit(request, pk):
         target.username = values["username"]
         target.first_name = values["first_name"]
         target.last_name = values["last_name"]
-        target.full_name = full_name
-        target.birth_date = birth_date
-        target.role = role
+        target.full_name = cleaned["full_name"]
+        target.birth_date = cleaned["birth_date"]
+        target.role = cleaned["role"]
         if password:
             target.set_password(password)
         try:

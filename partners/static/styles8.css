@@ -1,0 +1,191 @@
+/* ============================================================
+   Страница «Скидки партнёрам» (styles8.css)
+   Размеры взяты с макета шириной 1568 px
+   ============================================================ */
+
+:root {
+  --bg: #E9FBEF;
+  --field: #E9FBEF;          /* поля и кнопки в цвет фона */
+  --ink: #000;
+  --line: #4a4a4a;
+  --danger: #c0392b;
+  --danger-bg: #E9FBEF;
+  --accent: #1f8a8a;
+  --hover: #dcf3e4;
+  --active: #cfeadb;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+.discount {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 28px;
+  opacity: 1;
+  filter: none;
+}
+
+.discount::before,
+.discount::after { content: none; }
+
+/* ---------- шапка ---------- */
+
+.discount__header {
+  position: relative;
+  height: 140px;
+}
+
+.discount__back {
+  position: absolute;
+  top: 85px;
+  left: 117px;
+  width: 212px;
+  height: 49px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--field);
+  border: 1px solid var(--line);
+}
+.discount__back:hover  { background: var(--hover); }
+.discount__back:active { background: var(--active); }
+
+.discount__tools {
+  position: absolute;
+  top: 29px;
+  right: 154px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+}
+
+.discount__icon { width: 44px; height: 44px; display: block; }
+
+.discount__avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: block;
+}
+.discount__avatar img { width: 100%; height: 100%; display: block; }
+
+/* ---------- форма ---------- */
+
+.discount__body { padding: 0; }
+
+.discount__form {
+  width: 568px;
+  margin: 0 0 0 157px;
+  padding-top: 52px;
+}
+
+.discount__field {
+  position: relative;
+  margin-bottom: 56px;
+}
+
+/* на макете два нижних поля сдвинуты вправо на 8 px */
+.discount__field:nth-of-type(n + 3) { margin-left: 8px; }
+
+.discount__input {
+  display: block;
+  width: 100%;
+  height: 49px;
+  padding: 0 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+}
+.discount__input::placeholder { color: var(--ink); opacity: 1; }
+.discount__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(31, 138, 138, .25);
+}
+.discount__input--error { border-color: var(--danger); background: var(--danger-bg); }
+
+/* автозаполнение браузера не должно перекрашивать поле */
+.discount__input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--field) inset;
+  -webkit-text-fill-color: var(--ink);
+}
+
+/* текст ошибки не сдвигает соседние поля */
+.discount__error {
+  position: absolute;
+  left: 2px;
+  top: 100%;
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--danger);
+}
+
+/* ---------- результат ---------- */
+
+.discount__result {
+  margin: -16px 0 0;
+  padding: 12px 16px;
+  font-size: 18px;
+  line-height: 1.5;
+  background: var(--field);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.discount__result p { margin: 0; }
+
+/* ---------- кнопки ---------- */
+
+.discount__actions {
+  display: flex;
+  align-items: center;
+  gap: 112px;
+  margin: 110px 0 60px 228px;
+  width: max-content;
+}
+
+.discount__btn {
+  height: 49px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.discount__actions .discount__btn:first-child { width: 212px; }
+.discount__actions .discount__btn:last-child  { width: 309px; }
+
+.discount__btn:hover  { background: var(--hover); }
+.discount__btn:active { background: var(--active); }
+.discount__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- узкие экраны ---------- */
+
+@media (max-width: 1100px) {
+  .discount { font-size: 22px; }
+  .discount__header { height: 120px; }
+  .discount__back { left: 24px; top: 60px; width: 160px; }
+  .discount__tools { right: 24px; gap: 20px; }
+  .discount__form { width: auto; max-width: 568px; margin: 0 24px; }
+  .discount__field:nth-of-type(n + 3) { margin-left: 0; }
+  .discount__actions { margin-left: 0; gap: 24px; flex-wrap: wrap; }
+  .discount__actions .discount__btn:first-child,
+  .discount__actions .discount__btn:last-child { width: auto; min-width: 160px; }
+}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load partner_tags %}
+
+{% block title %}{{ partner.name }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'home' %}">Партнёры</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ partner.name }}</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">{{ partner.name }}</span>
+        <span class="badge {{ partner.rating|rating_badge }} fs-6">
+          рейтинг {{ partner.rating }}/{{ partner.RATING_MAX }} · {{ partner.rating_percent|money:"%" }}
+        </span>
+      </div>
+
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-secondary fw-normal">Тип партнёра</dt>
+          <dd class="col-sm-8">{{ partner.partner_type.name }}</dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Директор</dt>
+          <dd class="col-sm-8">{{ partner.director_name }}</dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Телефон</dt>
+          <dd class="col-sm-8">{{ partner.phone|default:"—" }}</dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Почта</dt>
+          <dd class="col-sm-8">
+            {% if partner.email %}
+              <a href="mailto:{{ partner.email }}">{{ partner.email }}</a>
+            {% else %}—{% endif %}
+          </dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">ИНН</dt>
+          <dd class="col-sm-8">{{ partner.inn|default:"—" }}</dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Юридический адрес</dt>
+          <dd class="col-sm-8">{{ partner.legal_address|default:"—" }}</dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Текущая скидка</dt>
+          <dd class="col-sm-8">
+            {% if discount_percent is not None %}
+              <span class="badge text-bg-success">{{ discount_percent|money:"%" }}</span>
+            {% else %}—{% endif %}
+          </dd>
+
+          <dt class="col-sm-4 text-secondary fw-normal">Реализовано</dt>
+          <dd class="col-sm-8">{{ total_quantity|money:"шт" }}</dd>
+        </dl>
+      </div>
+
+      <div class="card-footer bg-body d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'home' %}">
+          <i class="bi bi-arrow-left me-1"></i>Назад
+        </a>
+        <a class="btn btn-primary" href="{% url 'partner_edit_pk' partner.pk %}">
+          <i class="bi bi-pencil me-1"></i>Изменить
+        </a>
+      </div>
+    </div>
+
+    <!-- история реализации -->
+    <div class="card shadow-sm mt-4">
+      <div class="card-header fw-semibold"><i class="bi bi-table me-1"></i>История реализации</div>
+      <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Артикул</th>
+              <th scope="col">Продукция</th>
+              <th scope="col" class="text-end">Количество</th>
+              <th scope="col" class="text-end">Дата продажи</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sale in sales %}
+              <tr>
+                <td class="text-secondary">{{ sale.product.article }}</td>
+                <td>{{ sale.product.name }}</td>
+                <td class="text-end">{{ sale.quantity|money:"шт" }}</td>
+                <td class="text-end">{{ sale.sale_date|date:"d.m.Y" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-secondary">Продаж пока нет</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    {% partners_sidebar partner.partner_type_id %}
+
+    <div class="card shadow-sm mt-3">
+      <div class="card-header fw-semibold"><i class="bi bi-percent me-1"></i>Скидки</div>
+      <ul class="list-group list-group-flush">
+        {% for d in discounts %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="small text-secondary">{{ d.calc_date|date:"d.m.Y" }}</span>
+              <span class="badge text-bg-primary">{{ d.discount_level.percent|money:"%" }}</span>
+            </div>
+            <div class="small text-secondary mt-1">
+              объём {{ d.sales_volume|money:"шт" }} ·
+              диапазон {{ d.discount_level.min_volume|money:"шт" }}–{{ d.discount_level.max_volume|money:"шт" }}
+            </div>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-secondary">Скидок нет</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

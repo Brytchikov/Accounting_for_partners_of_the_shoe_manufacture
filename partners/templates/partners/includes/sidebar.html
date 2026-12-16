@@ -1,0 +1,39 @@
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">
+    <i class="bi bi-list-ul me-1"></i>Типы партнёров
+  </div>
+
+  <ul class="list-group list-group-flush">
+    {% for t in types %}
+      <li class="list-group-item d-flex justify-content-between align-items-center
+                 {% if active_type and active_type == t.pk %}active{% endif %}">
+        <a class="text-decoration-none {% if active_type and active_type == t.pk %}text-white{% else %}link-body-emphasis{% endif %}"
+           href="{% url 'home' %}?type={{ t.pk }}">{{ t.name }}</a>
+        <span class="badge rounded-pill {% if active_type and active_type == t.pk %}text-bg-light{% else %}text-bg-secondary{% endif %}">
+          {{ t.total }}
+        </span>
+      </li>
+    {% empty %}
+      <li class="list-group-item text-secondary">Типов пока нет</li>
+    {% endfor %}
+  </ul>
+
+  <div class="card-body">
+    <div class="d-flex justify-content-between small text-secondary mb-3">
+      <span>Всего партнёров</span><span class="fw-semibold">{{ total }}</span>
+    </div>
+    <div class="d-flex justify-content-between small text-secondary mb-3">
+      <span>Средний рейтинг</span>
+      <span class="fw-semibold">{{ avg_rating|floatformat:0 }} / {{ rating_max }}</span>
+    </div>
+
+    <div class="d-grid gap-2">
+      <a class="btn btn-primary btn-sm" href="{% url 'partner_add' %}">
+        <i class="bi bi-plus-lg me-1"></i>Добавить партнёра
+      </a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'discounts' %}">
+        <i class="bi bi-percent me-1"></i>Рассчитать скидку
+      </a>
+    </div>
+  </div>
+</div>

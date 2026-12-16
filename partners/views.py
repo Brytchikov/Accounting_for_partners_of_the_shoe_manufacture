@@ -1,4 +1,3 @@
-import re
 from datetime import date
 
 from django.conf import settings
@@ -6,25 +5,30 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
+from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .models import Partner, PartnerType, Role, User, Sale, ProductType, Material
+from .discount_calc import partner_total_quantity, calc_discount_percent
+from .forms import PartnerForm
+from .models import (
+    Material, Partner, PartnerType, Product, ProductType, Role, Sale, User,
+)
 from .permissions import ADMIN, MANAGER, admin_only, admin_or_manager, role_required
 
 # Имена маршрутов из urls.py: без суффикса — вход в раздел (pk=None),
 # с _pk — конкретная запись. Держим строки здесь, чтобы не разъезжались
 # с urlpatterns и не давали NoReverseMatch при redirect()
-PARTNER_EDIT_URL = "partner_edit_pk"
 USER_EDIT_URL = "user_edit_pk"
 
 FIELDS = (
@@ -33,22 +37,6 @@ FIELDS = (
 )
 
 USER_FORM_FIELDS = ("last_name", "first_name", "patronymic", "birth_date", "role", "username")
-
-PARTNER_FORM_FIELDS = (
-    "partner_type", "name", "director_name", "phone",
-    "email", "inn", "legal_address", "rating",
-)
-
-# ИНН юрлица — 10 цифр, ИП/физлица — 12 (то же правило, что в модели)
-INN_RE = re.compile(r"^\d{10}(\d{2})?$")
-PHONE_CHARS_RE = re.compile(r"^\+?[\d\s\-()]+$")
-
-# Шкала рейтинга берётся из модели, чтобы форма и валидаторы не разъезжались
-RATING_MIN, RATING_MAX = 0, Partner.RATING_MAX
-
-PHONE_MAX_LEN = 30           # Partner.phone max_length
-LEGAL_ADDRESS_MAX_LEN = 300  # Partner.legal_address max_length
-DIRECTOR_NAME_MAX_LEN = 200  # Partner.director_name max_length
 
 BIRTH_DATE_MIN = date(1900, 1, 1)
 
@@ -202,51 +190,70 @@ def logout_view(request):
     return redirect("login")
 
 
-# ---------------------------------------------------------------- общая фильтрация
+# ---------------------------------------------------------------- фильтрация
 
 
-def _filter_partners(request):
-    """Партнёры по GET-параметрам — один источник правды для главной и экспорта.
+def filter_partners(queryset, request):
+    """Партнёры по GET-параметрам — один источник правды для списка и экспорта.
 
-    Возвращает (partners, query, selected_type). Экспорт обязан отдавать
+    Возвращает (queryset, query, selected_type). Экспорт обязан отдавать
     ровно то, что человек видит в таблице, поэтому фильтр живёт здесь.
     """
     query = (request.GET.get("q") or "").strip()
-    ptype = (request.GET.get("type") or "").strip()
-
-    # with_card_data() = select_related("partner_type") + prefetch discounts
-    partners = Partner.objects.with_card_data()
+    raw_type = (request.GET.get("type") or "").strip()
 
     if query:
-        partners = partners.filter(
+        queryset = queryset.filter(
             Q(name__icontains=query)
             | Q(director_name__icontains=query)
             | Q(phone__icontains=query)
         )
 
     selected_type = None
-    if ptype.isdigit():
-        selected_type = PartnerType.objects.filter(pk=ptype).first()
+    if raw_type.isdigit():
+        selected_type = PartnerType.objects.filter(pk=raw_type).first()
         if selected_type is not None:
-            partners = partners.filter(partner_type=selected_type)
+            queryset = queryset.filter(partner_type=selected_type)
 
-    return partners, query, selected_type
-
-
-# ---------------------------------------------------------------- главная
+    return queryset, query, selected_type
 
 
-# Главная: администратор и менеджер. Без роли или с другой ролью: 403.
-@role_required(ADMIN, MANAGER, back=False)
-def home(request):
-    partners, query, selected_type = _filter_partners(request)
+# ---------------------------------------------------------------- ListView
 
-    return render(request, "partners/home.html", {
-        "partners": partners,
-        "query": query,
-        "selected_type": selected_type,
-        "types": PartnerType.objects.order_by("name"),
-    })
+
+@method_decorator(role_required(ADMIN, MANAGER, back=False), name="dispatch")
+class PartnerListView(ListView):
+    """Список партнёров: поиск, фильтр по типу, пагинация."""
+
+    model = Partner
+    template_name = "partners/home.html"
+    context_object_name = "partners"
+    paginate_by = 6
+
+    def get_queryset(self):
+        # with_card_data() = select_related("partner_type")
+        #                  + prefetch_related("discounts__discount_level")
+        queryset = Partner.objects.with_card_data()
+        queryset, self.query, self.selected_type = filter_partners(queryset, self.request)
+        # порядок как в Meta; задан явно — пагинация не любит неупорядоченный qs
+        return queryset.order_by("-rating", "name")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        # те же GET-параметры, но без page — для ссылок пагинации
+        params = self.request.GET.copy()
+        params.pop(self.page_kwarg, None)
+
+        context.update({
+            "query": self.query,
+            "selected_type": self.selected_type,
+            "types": PartnerType.objects.order_by("name"),
+            "querystring": params.urlencode(),
+            "export_query": self.request.GET.urlencode(),
+            "total_found": context["paginator"].count if context.get("paginator") else 0,
+        })
+        return context
 
 
 # ---------------------------------------------------------------- экспорт в Excel
@@ -269,7 +276,9 @@ EXPORT_HEADERS = [
 @role_required(ADMIN, MANAGER, back=False)  # права те же, что на главной
 def partners_export(request):
     """Выгрузка отфильтрованного списка партнёров в xlsx."""
-    partners, query, selected_type = _filter_partners(request)
+    partners, query, selected_type = filter_partners(
+        Partner.objects.with_card_data(), request
+    )
 
     wb = Workbook()
     ws = wb.active
@@ -338,7 +347,7 @@ def partners_export(request):
     return response
 
 
-# ---------------------------------------------------------------- менеджер и администратор
+# ---------------------------------------------------------------- реализация
 
 
 @admin_or_manager
@@ -494,222 +503,193 @@ def material_calc(request):
         "result": result,
         "units": MATERIAL_UNITS,
     })
-# ---------------------------------------------------------------- партнёры (только администратор)
 
 
-def _empty_partner_values():
-    return {name: "" for name in PARTNER_FORM_FIELDS}
-
-
-def _partner_values(partner):
-    """Значения для формы из объекта БД (вкладка «Изменить партнёра»)."""
-    return {
-        "partner_type": str(partner.partner_type_id or ""),
-        "name": partner.name or "",
-        "director_name": partner.director_name or "",
-        "phone": partner.phone or "",
-        "email": partner.email or "",
-        "inn": partner.inn or "",
-        "legal_address": partner.legal_address or "",
-        "rating": "" if partner.rating is None else str(partner.rating),
-    }
-
-
-def _find_partner_duplicate(cleaned, exclude_pk=None):
-    """Проверка повторов перед сохранением.
-
-    В модели Partner нет UniqueConstraint на name/inn, поэтому IntegrityError
-    в старом коде никогда не наступал, а ветка с сообщением была мёртвой.
-    Проверяем явно — поведение совпадает с текстом ошибки.
-    """
-    others = Partner.objects.all()
-    if exclude_pk is not None:
-        others = others.exclude(pk=exclude_pk)
-
-    if cleaned["inn"] and others.filter(inn=cleaned["inn"]).exists():
-        return "Партнёр с таким ИНН уже существует."
-    if cleaned["name"] and others.filter(name__iexact=cleaned["name"]).exists():
-        return "Партнёр с таким наименованием уже существует."
-    return None
-
-
-def _parse_partner_form(post, types):
-    """Читает и проверяет форму партнёра.
-
-    Возвращает (values, cleaned, errors), где errors — словарь {поле: текст},
-    чтобы шаблон мог подсветить конкретный input, как на макете.
-    """
-    values = {name: post.get(name, "").strip() for name in PARTNER_FORM_FIELDS}
-    errors = {}
-
-    # Тип партнёра
-    partner_type = None
-    raw_type = values["partner_type"]
-    if not raw_type:
-        errors["partner_type"] = "Обязательное поле"
-    elif not raw_type.isdigit():
-        errors["partner_type"] = "Выберите тип из списка"
-    else:
-        partner_type = types.filter(pk=raw_type).first()
-        if partner_type is None:
-            errors["partner_type"] = "Выберите тип из списка"
-
-    # Текстовые поля — пределы взяты из моделей
-    for field, label, limit in (
-        ("name", "Наименование", 200),
-        ("director_name", "ФИО директора", DIRECTOR_NAME_MAX_LEN),
-        ("legal_address", "Юридический адрес", LEGAL_ADDRESS_MAX_LEN),
-    ):
-        if not values[field]:
-            errors[field] = "Обязательное поле"
-        elif len(values[field]) > limit:
-            errors[field] = f"Не более {limit} символов"
-
-    # Телефон
-    phone = values["phone"]
-    if not phone:
-        errors["phone"] = "Обязательное поле"
-    elif len(phone) > PHONE_MAX_LEN:
-        errors["phone"] = f"Не более {PHONE_MAX_LEN} символов"
-    elif not PHONE_CHARS_RE.match(phone):
-        errors["phone"] = "Допустимы цифры, пробелы и символы + - ( )"
-    else:
-        digits = re.sub(r"\D", "", phone)
-        if not 10 <= len(digits) <= 15:
-            errors["phone"] = "Телефон должен содержать от 10 до 15 цифр"
-
-    # Электронная почта
-    email = values["email"]
-    if not email:
-        errors["email"] = "Обязательное поле"
-    elif len(email) > 254:
-        errors["email"] = "Слишком длинный адрес"
-    else:
-        try:
-            validate_email(email)
-        except ValidationError:
-            errors["email"] = "Некорректный адрес электронной почты"
-
-    # ИНН — 10 цифр у юрлица, 12 у ИП/физлица
-    inn = values["inn"]
-    if not inn:
-        errors["inn"] = "Обязательное поле"
-    elif not INN_RE.match(inn):
-        errors["inn"] = "ИНН должен содержать 10 или 12 цифр"
-
-    # Рейтинг
-    rating = None
-    raw_rating = values["rating"]
-    if not raw_rating:
-        errors["rating"] = "Обязательное поле"
-    else:
-        try:
-            rating = int(raw_rating)
-        except ValueError:
-            errors["rating"] = f"Рейтинг: целое число от {RATING_MIN} до {RATING_MAX}"
-        else:
-            if not RATING_MIN <= rating <= RATING_MAX:
-                errors["rating"] = f"Рейтинг: целое число от {RATING_MIN} до {RATING_MAX}"
-
-    cleaned = {
-        "partner_type": partner_type,
-        "name": values["name"],
-        "director_name": values["director_name"],
-        "phone": phone,
-        "email": email,
-        "inn": inn,
-        "legal_address": values["legal_address"],
-        "rating": rating,
-    }
-    return values, cleaned, errors
-
-
-def _render_partner_form(request, mode, types, values, errors, partner):
-    return render(request, "partners/partner_form.html", {
-        "mode": mode,
-        "types": types,
-        "values": values,
-        "errors": errors,
-        "partner": partner,
-    })
+# ---------------------------------------------------------------- партнёры (CBV)
 
 
 @admin_only
 @require_http_methods(["GET", "POST"])
-def partner_add(request):
-    types = PartnerType.objects.order_by("name")
-
-    if request.method == "GET":
-        return _render_partner_form(request, "add", types, _empty_partner_values(), {}, None)
-
-    values, cleaned, errors = _parse_partner_form(request.POST, types)
-
-    if not errors:
-        duplicate = _find_partner_duplicate(cleaned)
-        if duplicate:
-            errors["name"] = duplicate
-        else:
-            try:
-                with transaction.atomic():
-                    Partner.objects.create(**cleaned)
-            except IntegrityError:
-                errors["name"] = "Не удалось сохранить партнёра (проверьте ИНН)."
-            else:
-                messages.success(request, "Партнёр добавлен.")
-                return redirect("home")
-
-    return _render_partner_form(request, "add", types, values, errors, None)
+def partner_edit_entry(request):
+    """/partners/edit/ без id — открыть первого партнёра по Meta-порядку."""
+    first = Partner.objects.order_by("-rating", "name").first()
+    if first is None:
+        messages.error(request, "Партнёров нет. Сначала добавьте партнёра.")
+        return redirect("partner_add")
+    return redirect("partner_edit_pk", pk=first.pk)
 
 
-@admin_only
-@require_http_methods(["GET", "POST"])
-def partner_edit(request, pk=None):
-    types = PartnerType.objects.order_by("name")
+@method_decorator(admin_only, name="dispatch")
+class PartnerDetailView(DetailView):
+    """Карточка партнёра: тип, скидки и продажи — без N+1."""
 
-    # /partners/edit/ без id открывает первого партнёра из списка.
-    # Маршрут с pk называется partner_edit_pk — именно туда и редиректим.
-    if pk is None:
-        first = Partner.objects.order_by("name").first()
-        if first is None:
-            messages.error(request, "Партнёров нет. Сначала добавьте партнёра.")
-            return redirect("partner_add")
-        return redirect(PARTNER_EDIT_URL, pk=first.pk)
+    model = Partner
+    template_name = "partners/partner_detail.html"
+    context_object_name = "partner"
 
-    target = get_object_or_404(Partner, pk=pk)
+    def get_queryset(self):
+        return (
+            Partner.objects
+            .select_related("partner_type")
+            .prefetch_related(
+                # related_name="discounts", вложенно — уровень скидки
+                "discounts__discount_level",
+                # related_name="sales"; товар тянем тем же запросом
+                Prefetch("sales", queryset=Sale.objects.select_related("product")),
+            )
+        )
 
-    if request.method == "GET":
-        return _render_partner_form(request, "edit", types, _partner_values(target), {}, target)
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        partner = self.object
 
-    values, cleaned, errors = _parse_partner_form(request.POST, types)
+        # .all() читает из prefetch-кэша; сортировка уже задана в Meta
+        sales = list(partner.sales.all())          # ordering: -sale_date
+        discounts = list(partner.discounts.all())  # ordering: -calc_date
 
-    if not errors:
-        duplicate = _find_partner_duplicate(cleaned, exclude_pk=target.pk)
-        if duplicate:
-            errors["name"] = duplicate
-        else:
-            for field, value in cleaned.items():
-                setattr(target, field, value)
-            try:
-                with transaction.atomic():
-                    target.save()
-            except IntegrityError:
-                errors["name"] = "Не удалось сохранить партнёра (проверьте ИНН)."
-            else:
-                messages.success(request, "Данные партнёра сохранены.")
-                return redirect("home")
+        context.update({
+            "sales": sales,
+            "discounts": discounts,
+            "total_quantity": sum(sale.quantity for sale in sales),
+            # property Partner: перебирает prefetch, лишних запросов нет
+            "discount_percent": partner.current_discount_percent,
+        })
+        return context
 
-    return _render_partner_form(request, "edit", types, values, errors, target)
+
+@method_decorator(admin_only, name="dispatch")
+class PartnerCreateView(CreateView):
+    """Создание партнёра. Валидация — в PartnerForm."""
+
+    model = Partner
+    form_class = PartnerForm
+    template_name = "partners/partner_form.html"
+    success_url = reverse_lazy("home")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = "Добавление партнёра"
+        context["mode"] = "add"
+        return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Партнёр добавлен.")
+        return response
+
+
+@method_decorator(admin_only, name="dispatch")
+class PartnerUpdateView(UpdateView):
+    """Редактирование партнёра: тот же шаблон и та же форма."""
+
+    model = Partner
+    form_class = PartnerForm
+    template_name = "partners/partner_form.html"
+    success_url = reverse_lazy("home")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["title"] = "Изменение партнёра"
+        context["mode"] = "edit"
+        return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Данные партнёра сохранены.")
+        return response
 
 
 # ---------------------------------------------------------------- скидки
 
 
+DISCOUNT_FIELDS = ("partner_name", "product_name", "quantity", "sale_date")
+SALE_DATE_MIN = date(2000, 1, 1)
+QUANTITY_MAX = 10_000_000
+
+
+def _parse_discount_form(post):
+    values = {name: (post.get(name) or "").strip() for name in DISCOUNT_FIELDS}
+    errors = {}
+
+    partner = None
+    if not values["partner_name"]:
+        errors["partner_name"] = "Обязательное поле"
+    else:
+        partner = Partner.objects.filter(name__iexact=values["partner_name"]).first()
+        if partner is None:
+            errors["partner_name"] = "Партнёр с таким наименованием не найден"
+
+    product = None
+    if not values["product_name"]:
+        errors["product_name"] = "Обязательное поле"
+    else:
+        product = Product.objects.filter(name__iexact=values["product_name"]).first()
+        if product is None:
+            errors["product_name"] = "Продукция с таким наименованием не найдена"
+
+    quantity = None
+    if not values["quantity"]:
+        errors["quantity"] = "Обязательное поле"
+    else:
+        try:
+            quantity = int(values["quantity"])
+        except ValueError:
+            errors["quantity"] = "Количество: целое число"
+        else:
+            if quantity <= 0:
+                errors["quantity"] = "Количество должно быть больше нуля"
+            elif quantity > QUANTITY_MAX:
+                errors["quantity"] = f"Не более {QUANTITY_MAX}"
+
+    sale_date = None
+    if not values["sale_date"]:
+        errors["sale_date"] = "Обязательное поле"
+    else:
+        try:
+            sale_date = date.fromisoformat(values["sale_date"])
+        except ValueError:
+            errors["sale_date"] = "Дата указана неверно"
+        else:
+            if not SALE_DATE_MIN <= sale_date <= date.today():
+                errors["sale_date"] = "Дата вне допустимого диапазона"
+
+    cleaned = {"partner": partner, "product": product,
+               "quantity": quantity, "sale_date": sale_date}
+    return values, cleaned, errors
+
+
 @admin_only
+@require_http_methods(["GET", "POST"])
 def discounts(request):
-    return HttpResponse("Скидки партнёрам")
+    values = {name: "" for name in DISCOUNT_FIELDS}
+    errors = {}
+    result = None
+
+    if request.method == "POST":
+        values, cleaned, errors = _parse_discount_form(request.POST)
+        if not errors:
+            partner = cleaned["partner"]
+            before = partner_total_quantity(partner)
+            after = before + cleaned["quantity"]
+            result = {
+                "partner": partner.name,
+                "total_before": before,
+                "total_after": after,
+                "percent_before": calc_discount_percent(before),
+                "percent_after": calc_discount_percent(after),
+            }
+
+    return render(request, "partners/discounts.html", {
+        "values": values,
+        "errors": errors,
+        "result": result,
+        "partners": Partner.objects.order_by("name").values_list("name", flat=True),
+        "products": Product.objects.order_by("name").values_list("name", flat=True),
+        "today": date.today().isoformat(),
+    })
 
 
-# ---------------------------------------------------------------- пользователи (только администратор)
+# ---------------------------------------------------------------- пользователи
 
 
 def _user_form_values(user):

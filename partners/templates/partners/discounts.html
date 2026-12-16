@@ -1,0 +1,90 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Скидки партнёрам</title>
+  <link rel="stylesheet" href="{% static 'styles8.css' %}">
+</head>
+<body class="discount">
+
+  <header class="discount__header">
+    <a class="discount__back" href="{% url 'home' %}">Назад</a>
+    <div class="discount__tools">
+      <img class="discount__icon" src="{% static 'pictures/icon.svg' %}" alt="">
+      <span class="discount__avatar">
+        <img src="{% static 'pictures/logo.svg' %}" alt="">
+      </span>
+    </div>
+  </header>
+
+  <main class="discount__body">
+    <form class="discount__form" method="post" action="{% url 'discounts' %}" novalidate>
+      {% csrf_token %}
+
+      <div class="discount__field">
+        <input class="discount__input{% if errors.partner_name %} discount__input--error{% endif %}"
+               type="text" name="partner_name" list="partner-list"
+               placeholder="Наименование партнёра"
+               value="{{ values.partner_name }}" autocomplete="off">
+        {% if errors.partner_name %}<p class="discount__error">{{ errors.partner_name }}</p>{% endif %}
+        <datalist id="partner-list">
+          {% for name in partners %}<option value="{{ name }}">{% endfor %}
+        </datalist>
+      </div>
+
+      <div class="discount__field">
+        <input class="discount__input{% if errors.product_name %} discount__input--error{% endif %}"
+               type="text" name="product_name" list="product-list"
+               placeholder="Наименование продукции"
+               value="{{ values.product_name }}" autocomplete="off">
+        {% if errors.product_name %}<p class="discount__error">{{ errors.product_name }}</p>{% endif %}
+        <datalist id="product-list">
+          {% for name in products %}<option value="{{ name }}">{% endfor %}
+        </datalist>
+      </div>
+
+      <div class="discount__field">
+        <input class="discount__input{% if errors.quantity %} discount__input--error{% endif %}"
+               type="text" inputmode="numeric" name="quantity"
+               placeholder="Количество продукции"
+               value="{{ values.quantity }}" autocomplete="off">
+        {% if errors.quantity %}<p class="discount__error">{{ errors.quantity }}</p>{% endif %}
+      </div>
+
+      <div class="discount__field">
+        <input class="discount__input{% if errors.sale_date %} discount__input--error{% endif %}"
+               type="text" name="sale_date" id="sale_date"
+               placeholder="Дата продажи" max="{{ today }}"
+               value="{{ values.sale_date }}"
+               onfocus="this.type='date'"
+               onblur="if(!this.value)this.type='text'">
+        {% if errors.sale_date %}<p class="discount__error">{{ errors.sale_date }}</p>{% endif %}
+      </div>
+
+      {% if result %}
+        <div class="discount__result">
+          <p>Партнёр «{{ result.partner }}»</p>
+          <p>Реализовано ранее: {{ result.total_before }} шт, скидка {{ result.percent_before }}%</p>
+          <p>С учётом этой продажи: {{ result.total_after }} шт,
+             скидка <strong>{{ result.percent_after }}%</strong></p>
+        </div>
+      {% endif %}
+
+      <div class="discount__actions">
+        <a class="discount__btn" href="{% url 'home' %}">Отмена</a>
+        <button type="submit" class="discount__btn">Рассчитать скидку</button>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    // После ошибки дата уже введена: показываем её сразу как date
+    (function () {
+      var d = document.getElementById('sale_date');
+      if (d && d.value) d.type = 'date';
+    })();
+  </script>
+</body>
+</html>
